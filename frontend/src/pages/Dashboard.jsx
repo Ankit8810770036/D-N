@@ -22,13 +22,21 @@ export default function Dashboard() {
     const d = new Date();
     const localToday = new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
 
+    // User-scoped localStorage keys to strictly isolate every user's data
+    const uid = user?.id
+    const profileCacheKey = uid ? `user_profile_cache_${uid}` : null
+    const onboardingKey = uid ? `metrics_onboarding_completed_${uid}` : null
+    const seenBadgesKey = uid ? `seen_badges_${uid}` : null
+
     // Read cached profile data so initial render is instant with 0 flicker
     const cachedProfileData = useMemo(() => {
         try {
-            const raw = localStorage.getItem('user_profile_cache')
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (parsed?.profile || parsed?.metrics) return parsed
+            if (profileCacheKey) {
+                const raw = localStorage.getItem(profileCacheKey)
+                if (raw) {
+                    const parsed = JSON.parse(raw)
+                    if (parsed?.profile || parsed?.metrics) return parsed
+                }
             }
             if (user?.profile) {
                 return {
@@ -40,35 +48,26 @@ export default function Dashboard() {
                     }
                 }
             }
-            const rawUser = localStorage.getItem('user')
-            if (rawUser) {
-                const parsed = JSON.parse(rawUser)
-                if (parsed?.profile) {
-                    return {
-                        profile: parsed.profile,
-                        metrics: {
-                            streak: parsed.current_streak ?? parsed.streak ?? 0,
-                            current_streak: parsed.current_streak ?? parsed.streak ?? 0,
-                            longest_streak: parsed.longest_streak ?? 0,
-                        }
-                    }
-                }
-            }
             return null
         } catch {
             return null
         }
-    }, [user])
+    }, [user, profileCacheKey])
 
     const { data: profileData, isLoading: loadingProfile, isError: isProfileError, isSuccess: isProfileSuccess } = useQuery({
-        queryKey: ['profile', localToday],
+        queryKey: ['profile', uid, localToday],
+        enabled: !!uid,
         queryFn: async () => {
             const res = await api.get(`/profile?date=${localToday}`)
-            if (res.data) {
+            if (res.data && uid) {
                 try {
-                    localStorage.setItem('user_profile_cache', JSON.stringify(res.data))
-                    if (res.data.profile && (res.data.profile.bmi || res.data.profile.height_cm || res.data.profile.age)) {
-                        localStorage.setItem('metrics_onboarding_completed', 'true')
+                    if (profileCacheKey) localStorage.setItem(profileCacheKey, JSON.stringify(res.data))
+                    if (onboardingKey) {
+                        if (res.data.profile && (res.data.profile.bmi || res.data.profile.height_cm || res.data.profile.age)) {
+                            localStorage.setItem(onboardingKey, 'true')
+                        } else {
+                            localStorage.removeItem(onboardingKey)
+                        }
                     }
                 } catch (_) {}
             }
@@ -84,29 +83,31 @@ export default function Dashboard() {
 
     // Check if user has metrics stored anywhere in state, cache, or auth
     const hasExistingMetrics = useMemo(() => {
-        if (localStorage.getItem('metrics_onboarding_completed') === 'true') return true
+        if (onboardingKey && localStorage.getItem(onboardingKey) === 'true') return true
         if (profile?.bmi || profile?.height_cm || profile?.age) return true
         if (user?.profile?.bmi || user?.profile?.height_cm || user?.profile?.age) return true
         if (cachedProfileData?.profile?.bmi || cachedProfileData?.profile?.height_cm) return true
         return false
-    }, [profile, user, cachedProfileData])
+    }, [profile, user, cachedProfileData, onboardingKey])
 
     const { data: plan, isLoading: loadingPlan } = useQuery({
-        queryKey: ['mealPlan', localToday],
+        queryKey: ['mealPlan', uid, localToday],
+        enabled: !!uid,
         queryFn: () => api.get(`/meal-plan?date=${localToday}`).then(res => res.data).catch(() => null),
     })
 
     const { data: summary, isLoading: loadingSummary } = useQuery({
-        queryKey: ['summary'],
+        queryKey: ['summary', uid],
+        enabled: !!uid,
         queryFn: () => api.get(`/report/summary?date=${localToday}`).then(res => res.data).catch(() => null),
         staleTime: 30 * 1000,
     })
 
     // Keep localStorage streak cache perfectly in sync whenever summary loads
     useEffect(() => {
-        if (summary?.stats?.current_streak !== undefined) {
+        if (summary?.stats?.current_streak !== undefined && profileCacheKey) {
             try {
-                const raw = localStorage.getItem('user_profile_cache')
+                const raw = localStorage.getItem(profileCacheKey)
                 let parsed = raw ? JSON.parse(raw) : {}
                 parsed.metrics = {
                     ...(parsed.metrics || {}),
@@ -114,10 +115,10 @@ export default function Dashboard() {
                     streak: summary.stats.current_streak,
                     longest_streak: summary.stats.longest_streak || summary.stats.current_streak
                 }
-                localStorage.setItem('user_profile_cache', JSON.stringify(parsed))
+                localStorage.setItem(profileCacheKey, JSON.stringify(parsed))
             } catch (_) {}
         }
-    }, [summary])
+    }, [summary, profileCacheKey])
 
     const loading = loadingProfile || loadingPlan || loadingSummary
     const [celebratingBadges, setCelebratingBadges] = useState([])
@@ -140,19 +141,25 @@ export default function Dashboard() {
     }, [location.hash, loading])
 
     useEffect(() => {
-        if (badges.length > 0) {
-            const seenBadges = JSON.parse(localStorage.getItem('seen_badges') || '[]')
-            const newBadges = badges.filter(b => !seenBadges.includes(b.id))
-            if (newBadges.length > 0) {
-                setCelebratingBadges(newBadges)
-            }
+        if (badges.length > 0 && seenBadgesKey) {
+            try {
+                const seenBadges = JSON.parse(localStorage.getItem(seenBadgesKey) || '[]')
+                const newBadges = badges.filter(b => !seenBadges.includes(b.id))
+                if (newBadges.length > 0) {
+                    setCelebratingBadges(newBadges)
+                }
+            } catch (_) {}
         }
-    }, [badges])
+    }, [badges, seenBadgesKey])
 
     const handleCelebrationComplete = () => {
-        const seenBadges = JSON.parse(localStorage.getItem('seen_badges') || '[]')
-        const updatedSeen = [...new Set([...seenBadges, ...celebratingBadges.map(b => b.id)])]
-        localStorage.setItem('seen_badges', JSON.stringify(updatedSeen))
+        if (seenBadgesKey) {
+            try {
+                const seenBadges = JSON.parse(localStorage.getItem(seenBadgesKey) || '[]')
+                const updatedSeen = [...new Set([...seenBadges, ...celebratingBadges.map(b => b.id)])]
+                localStorage.setItem(seenBadgesKey, JSON.stringify(updatedSeen))
+            } catch (_) {}
+        }
         setCelebratingBadges([])
     }
 

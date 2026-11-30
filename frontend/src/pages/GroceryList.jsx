@@ -216,18 +216,23 @@ const GroceryList = () => {
         <div className="w-full space-y-8 pb-20 font-outfit animate-fade-in">
 
             {/* ── Header ── */}
-            <div className="page-header flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div>
-                    <h1 className="page-title flex items-center gap-3">
-                        <ShoppingBag className="w-9 h-9 text-emerald-600" />
-                        Smart Grocery List
+            <div className="page-header flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+                <div className="min-w-0">
+                    <h1 className="page-title flex items-center gap-2.5 sm:gap-3">
+                        <ShoppingBag className="w-7 h-7 sm:w-9 sm:h-9 text-emerald-600 shrink-0" />
+                        <span className="truncate">Smart Grocery List</span>
                     </h1>
                     {dateRange ? (
-                        <p className="page-subtitle flex items-center gap-1.5 mt-1">
-                            <Calendar className="w-3.5 h-3.5 text-emerald-500" />
-                            Covering your meal plans: <span className="font-semibold text-emerald-700 dark:text-emerald-400">{dateRange}</span>
-                            <span className="ml-1 text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold">{daysFound} day{daysFound !== 1 ? 's' : ''}</span>
-                        </p>
+                        <div className="page-subtitle flex flex-wrap items-center gap-x-2 gap-y-1.5 mt-1.5">
+                            <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                                <Calendar className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                <span>Covering your meal plans:</span>
+                            </span>
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">{dateRange}</span>
+                            <span className="text-xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">
+                                {daysFound} day{daysFound !== 1 ? 's' : ''}
+                            </span>
+                        </div>
                     ) : (
                         <p className="page-subtitle">No upcoming meal plans found.</p>
                     )}

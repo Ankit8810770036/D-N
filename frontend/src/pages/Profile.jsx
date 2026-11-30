@@ -39,18 +39,16 @@ export default function Profile() {
 
         // If pointing to localhost/127.0.0.1 on a deployed site or mobile device, point to live API host
         if (rawUrl.startsWith('http://localhost') || rawUrl.startsWith('http://127.0.0.1')) {
-            const apiBase = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? 'https://diet-planner-api-njyc.onrender.com/api' : '')
-            if (apiBase) {
-                const hostOrigin = apiBase.replace(/\/api\/?$/, '')
-                const relativePath = rawUrl.replace(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, '')
-                return `${hostOrigin}${relativePath}`
-            }
+            const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
+            const hostOrigin = apiBase === '/api' ? '' : apiBase.replace(/\/api\/?$/, '')
+            const relativePath = rawUrl.replace(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, '')
+            return `${hostOrigin}${relativePath}`
         }
 
         // If relative /storage path
         if (rawUrl.startsWith('/storage')) {
-            const apiBase = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? 'https://diet-planner-api-njyc.onrender.com/api' : '')
-            const hostOrigin = apiBase ? apiBase.replace(/\/api\/?$/, '') : ''
+            const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
+            const hostOrigin = apiBase === '/api' ? '' : apiBase.replace(/\/api\/?$/, '')
             return `${hostOrigin}${rawUrl}`
         }
 
@@ -112,8 +110,8 @@ export default function Profile() {
             return
         }
 
-        if (file.size > 2 * 1024 * 1024) {
-            toast.error('Image size must be under 2 MB.')
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error('Image size must be under 5 MB.')
             return
         }
 
@@ -123,15 +121,15 @@ export default function Profile() {
         setPhotoLoading(true)
         setImgError(false)
         try {
-            const { data } = await api.post('/profile/photo', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            })
+            const { data } = await api.post('/profile/photo', formData)
             const updatedUser = data.user || { ...authUser, profile_photo_url: data.profile_photo_url }
             setUser(updatedUser)
             localStorage.setItem('user', JSON.stringify(updatedUser))
             toast.success('Profile photo updated! 📸')
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to upload profile photo.')
+            const errors = err.response?.data?.errors
+            const msg = errors ? Object.values(errors).flat()[0] : (err.response?.data?.message || 'Failed to upload profile photo.')
+            toast.error(msg)
         } finally {
             setPhotoLoading(false)
             if (fileInputRef.current) fileInputRef.current.value = ''

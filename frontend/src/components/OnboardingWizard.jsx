@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
+import { useAuth } from '../context/AuthContext'
 
 const activityLevels = [
     { value: 'sedentary', label: '🪑 Sedentary', desc: 'Little/no exercise' },
@@ -12,11 +14,11 @@ const activityLevels = [
     { value: 'very_active', label: '🔥 Very Active', desc: 'Hard daily' },
 ]
 
-const DRAFT_KEY = 'metrivita_onboarding_draft'
-
 export default function OnboardingWizard({ isOpen, onComplete, initialData = {} }) {
     useBodyScrollLock(isOpen)
+    const { user } = useAuth()
     const queryClient = useQueryClient()
+    const DRAFT_KEY = user?.id ? `metrivita_onboarding_draft_${user.id}` : 'metrivita_onboarding_draft'
     const [step, setStep] = useState(1)
     const [loading, setLoading] = useState(false)
     const [form, setForm] = useState(() => {
@@ -46,7 +48,7 @@ export default function OnboardingWizard({ isOpen, onComplete, initialData = {} 
         if (isOpen && form) {
             localStorage.setItem(DRAFT_KEY, JSON.stringify(form))
         }
-    }, [form, isOpen])
+    }, [form, isOpen, DRAFT_KEY])
 
     // Warn before closing tab if user has progressed past step 1
     useEffect(() => {
@@ -72,8 +74,10 @@ export default function OnboardingWizard({ isOpen, onComplete, initialData = {} 
         try {
             await api.put('/profile/update', form)
             localStorage.removeItem(DRAFT_KEY)
-            localStorage.setItem('metrics_onboarding_completed', 'true')
-            localStorage.setItem('user_profile_cache', JSON.stringify({ profile: form, metrics: {} }))
+            if (user?.id) {
+                localStorage.setItem(`metrics_onboarding_completed_${user.id}`, 'true')
+                localStorage.setItem(`user_profile_cache_${user.id}`, JSON.stringify({ profile: form, metrics: {} }))
+            }
             queryClient.invalidateQueries({ queryKey: ['profile'] })
             queryClient.invalidateQueries({ queryKey: ['summary'] })
             queryClient.invalidateQueries({ queryKey: ['mealPlan'] })
@@ -251,7 +255,7 @@ export default function OnboardingWizard({ isOpen, onComplete, initialData = {} 
             </div>
         )
     ]
-    return (
+    return createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
             <div className="bg-white dark:bg-[#0d2b1f] border border-slate-200 dark:border-white/10 rounded-[32px] shadow-2xl w-full max-w-md max-h-[90dvh] landscape:max-h-[95dvh] flex flex-col overflow-hidden relative animate-in zoom-in-95 duration-300">
                 {/* Progress bar */}
@@ -262,16 +266,17 @@ export default function OnboardingWizard({ isOpen, onComplete, initialData = {} 
                     />
                 </div>
 
-                <div className="p-8 overflow-y-auto flex-1 min-h-0 scrollbar-thin">
+                <div className="p-6 sm:p-8 overflow-y-auto flex-1 min-h-0 scrollbar-thin">
                     {steps[step - 1]}
                 </div>
 
-                <div className="px-8 pb-6 text-center flex-shrink-0">
+                <div className="px-6 sm:px-8 pb-6 text-center flex-shrink-0">
                     <p className="text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-500 font-bold">
                         Step {step} of {steps.length}
                     </p>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     )
 }

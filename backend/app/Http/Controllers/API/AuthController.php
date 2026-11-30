@@ -84,8 +84,11 @@ class AuthController extends Controller
             ]);
         }
 
-        // Clean up old tokens on new login to prevent token table bloat
-        $user->tokens()->delete();
+        // Keep up to 5 most recent active tokens so multi-device logins (phone + laptop) don't log each other out
+        $keepTokenIds = $user->tokens()->orderByDesc('id')->limit(4)->pluck('id');
+        if ($keepTokenIds->isNotEmpty()) {
+            $user->tokens()->whereNotIn('id', $keepTokenIds)->delete();
+        }
         $token = $user->createToken('auth_token')->plainTextToken;
 
         // Auto-downgrade if subscription has expired since last login

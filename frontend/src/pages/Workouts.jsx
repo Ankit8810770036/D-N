@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 import toast from 'react-hot-toast';
@@ -373,9 +374,9 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
         ? Math.round(((totalExerciseSeconds - exerciseSeconds) / totalExerciseSeconds) * 100)
         : 0;
 
-    return (
+    return createPortal(
         <div
-            className="fixed inset-0 z-50 flex sm:items-center sm:justify-center p-0 sm:p-4 bg-black/90 backdrop-blur-md animate-in fade-in duration-200 overflow-hidden"
+            className="fixed inset-0 z-[100] flex sm:items-center sm:justify-center p-0 sm:p-4 bg-black/90 backdrop-blur-md animate-in fade-in duration-200 overflow-hidden"
             onClick={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}
@@ -851,7 +852,8 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
                     )}
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }
 
@@ -972,14 +974,14 @@ function CustomRoutineModal({ isOpen, onClose, onSave, editRoutine = null }) {
         onSave(routineData);
     };
 
-    return (
+    return createPortal(
         <div
-            className="fixed inset-0 z-50 flex sm:items-center sm:justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-150 overflow-hidden"
+            className="fixed inset-0 z-[100] flex sm:items-center sm:justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-150 overflow-hidden"
             onClick={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}
         >
-            <div className="card max-w-xl w-full h-[100dvh] sm:h-auto p-0 overflow-hidden flex flex-col sm:max-h-[92vh] border-0 sm:border sm:border-slate-200/50 dark:sm:border-white/10 shadow-2xl rounded-none sm:rounded-3xl dark:bg-[#0d2118] my-0 sm:my-auto">
+            <div className="bg-white dark:bg-[#0d2118] max-w-xl w-full h-[100dvh] sm:h-auto p-0 overflow-hidden flex flex-col sm:max-h-[92vh] border-0 sm:border sm:border-slate-200/50 dark:sm:border-white/10 shadow-2xl rounded-none sm:rounded-3xl my-0 sm:my-auto">
 
                 {/* Header */}
                 <div className="px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-emerald-950/40">
@@ -1288,7 +1290,8 @@ function CustomRoutineModal({ isOpen, onClose, onSave, editRoutine = null }) {
                     </div>
                 </form>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }
 
@@ -1299,9 +1302,9 @@ function ExerciseDetailModal({ exercise, onClose, onStartQuickWorkout }) {
 
     if (!exercise) return null;
 
-    return (
+    return createPortal(
         <div
-            className="fixed inset-0 z-50 flex sm:items-center sm:justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-150 overflow-hidden"
+            className="fixed inset-0 z-[100] flex sm:items-center sm:justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-sm animate-in fade-in duration-150 overflow-hidden"
             onClick={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}
@@ -1384,7 +1387,8 @@ function ExerciseDetailModal({ exercise, onClose, onStartQuickWorkout }) {
                     </div>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }
 
@@ -1401,25 +1405,44 @@ export default function Workouts() {
     const [activeWorkout, setActiveWorkout] = useState(null);
     const [selectedExercise, setSelectedExercise] = useState(null);
 
-    // Custom routines state loaded from localStorage
+    const customWorkoutsKey = user?.id ? `user_custom_workouts_${user.id}` : 'user_custom_workouts_guest';
+    const workoutHistoryKey = user?.id ? `user_workout_history_${user.id}` : 'user_workout_history_guest';
+
+    // Custom routines state loaded from user-isolated localStorage
     const [customRoutines, setCustomRoutines] = useState(() => {
         try {
-            const saved = localStorage.getItem('user_custom_workouts');
+            const saved = localStorage.getItem(customWorkoutsKey);
             return saved ? JSON.parse(saved) : DEFAULT_CUSTOM_ROUTINES;
         } catch {
             return DEFAULT_CUSTOM_ROUTINES;
         }
     });
 
-    // Workout session history loaded from localStorage
+    // Workout session history loaded from user-isolated localStorage
     const [workoutHistory, setWorkoutHistory] = useState(() => {
         try {
-            const saved = localStorage.getItem('user_workout_history');
+            const saved = localStorage.getItem(workoutHistoryKey);
             return saved ? JSON.parse(saved) : [];
         } catch {
             return [];
         }
     });
+
+    // Reload user-isolated workout data whenever active user changes
+    useEffect(() => {
+        try {
+            const savedCustom = localStorage.getItem(customWorkoutsKey);
+            setCustomRoutines(savedCustom ? JSON.parse(savedCustom) : DEFAULT_CUSTOM_ROUTINES);
+        } catch {
+            setCustomRoutines(DEFAULT_CUSTOM_ROUTINES);
+        }
+        try {
+            const savedHist = localStorage.getItem(workoutHistoryKey);
+            setWorkoutHistory(savedHist ? JSON.parse(savedHist) : []);
+        } catch {
+            setWorkoutHistory([]);
+        }
+    }, [customWorkoutsKey, workoutHistoryKey]);
 
     // Custom routine modal state
     const [isBuilderOpen, setIsBuilderOpen] = useState(false);
@@ -1429,11 +1452,11 @@ export default function Workouts() {
     const isAnyModalOpen = Boolean(activeWorkout || isBuilderOpen || selectedExercise);
     useBodyScrollLock(isAnyModalOpen);
 
-    // Persist custom routines to localStorage
+    // Persist custom routines to user-isolated localStorage
     const saveCustomRoutines = (newList) => {
         setCustomRoutines(newList);
         try {
-            localStorage.setItem('user_custom_workouts', JSON.stringify(newList));
+            localStorage.setItem(customWorkoutsKey, JSON.stringify(newList));
         } catch (e) {
             console.error('Failed to persist custom workouts to localStorage', e);
         }
@@ -1480,7 +1503,7 @@ export default function Workouts() {
     const recordWorkoutSession = (routine) => {
         if (!routine) return;
         try {
-            const existing = JSON.parse(localStorage.getItem('user_workout_history') || '[]');
+            const existing = JSON.parse(localStorage.getItem(workoutHistoryKey) || '[]');
             const newEntry = {
                 id: `session-${Date.now()}`,
                 routineId: routine.id || `routine-${Date.now()}`,
@@ -1495,7 +1518,7 @@ export default function Workouts() {
                 coinsEarned: 15
             };
             const updated = [newEntry, ...existing.slice(0, 49)];
-            localStorage.setItem('user_workout_history', JSON.stringify(updated));
+            localStorage.setItem(workoutHistoryKey, JSON.stringify(updated));
             setWorkoutHistory(updated);
         } catch (e) {
             console.error('Failed to save workout history', e);
@@ -1512,7 +1535,7 @@ export default function Workouts() {
         const updated = workoutHistory.filter(item => item.id !== sessionId);
         setWorkoutHistory(updated);
         try {
-            localStorage.setItem('user_workout_history', JSON.stringify(updated));
+            localStorage.setItem(workoutHistoryKey, JSON.stringify(updated));
             toast.success('Workout log removed');
         } catch (_) {}
     };
@@ -1521,7 +1544,7 @@ export default function Workouts() {
         if (window.confirm('Clear all recorded workout history logs?')) {
             setWorkoutHistory([]);
             try {
-                localStorage.removeItem('user_workout_history');
+                localStorage.removeItem(workoutHistoryKey);
                 toast.success('Workout logs cleared');
             } catch (_) {}
         }

@@ -16,6 +16,44 @@ const defaultAuthContext = {
 
 const AuthContext = createContext(defaultAuthContext)
 
+const LEGACY_KEYS = [
+    'seen_badges',
+    'user_profile_cache',
+    'metrics_onboarding_completed',
+    'metrivita_onboarding_draft',
+    'metrivita_feedback_draft',
+    'user_custom_workouts',
+    'user_workout_history',
+]
+
+function clearLegacyStorage() {
+    LEGACY_KEYS.forEach((k) => localStorage.removeItem(k))
+}
+
+function syncUserProfileCache(userData) {
+    if (!userData?.id) return
+    const uid = userData.id
+    if (userData.profile && (userData.profile.bmi || userData.profile.height_cm || userData.profile.age)) {
+        localStorage.setItem(`metrics_onboarding_completed_${uid}`, 'true')
+        let existingMetrics = {}
+        try {
+            const raw = localStorage.getItem(`user_profile_cache_${uid}`)
+            if (raw) existingMetrics = JSON.parse(raw)?.metrics || {}
+        } catch (_) {}
+        localStorage.setItem(`user_profile_cache_${uid}`, JSON.stringify({
+            profile: userData.profile,
+            metrics: {
+                ...existingMetrics,
+                streak: userData.current_streak ?? userData.streak ?? existingMetrics.streak ?? 0,
+                current_streak: userData.current_streak ?? userData.streak ?? existingMetrics.current_streak ?? 0,
+                longest_streak: userData.longest_streak ?? existingMetrics.longest_streak ?? 0,
+            }
+        }))
+    } else {
+        localStorage.removeItem(`metrics_onboarding_completed_${uid}`)
+    }
+}
+
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(() => {
         try {
@@ -36,23 +74,7 @@ export function AuthProvider({ children }) {
                     .then(({ data }) => {
                         setUser(data)
                         localStorage.setItem('user', JSON.stringify(data))
-                        if (data.profile && (data.profile.bmi || data.profile.height_cm || data.profile.age)) {
-                            localStorage.setItem('metrics_onboarding_completed', 'true')
-                            let existingMetrics = {}
-                            try {
-                                const raw = localStorage.getItem('user_profile_cache')
-                                if (raw) existingMetrics = JSON.parse(raw)?.metrics || {}
-                            } catch (_) {}
-                            localStorage.setItem('user_profile_cache', JSON.stringify({
-                                profile: data.profile,
-                                metrics: {
-                                    ...existingMetrics,
-                                    streak: data.current_streak ?? data.streak ?? existingMetrics.streak ?? 0,
-                                    current_streak: data.current_streak ?? data.streak ?? existingMetrics.current_streak ?? 0,
-                                    longest_streak: data.longest_streak ?? existingMetrics.longest_streak ?? 0,
-                                }
-                            }))
-                        }
+                        syncUserProfileCache(data)
                     })
                     .catch((err) => {
                         // Only log out on explicit 401 Unauthorized (invalid/expired token)
@@ -68,9 +90,7 @@ export function AuthProvider({ children }) {
                                 try {
                                     const parsed = JSON.parse(cached)
                                     setUser(parsed)
-                                    if (parsed.profile && (parsed.profile.bmi || parsed.profile.height_cm || parsed.profile.age)) {
-                                        localStorage.setItem('metrics_onboarding_completed', 'true')
-                                    }
+                                    syncUserProfileCache(parsed)
                                 } catch (_) {}
                             }
                         }
@@ -127,24 +147,22 @@ export function AuthProvider({ children }) {
 
     async function login(email, password) {
         queryClient.clear()
-        localStorage.removeItem('seen_badges')
+        clearLegacyStorage()
         const { data } = await api.post('/login', { email, password })
         localStorage.setItem('token', data.token)
         localStorage.setItem('user', JSON.stringify(data.user))
-        if (data.user?.profile && (data.user.profile.bmi || data.user.profile.height_cm || data.user.profile.age)) {
-            localStorage.setItem('metrics_onboarding_completed', 'true')
-            localStorage.setItem('user_profile_cache', JSON.stringify({ profile: data.user.profile, metrics: {} }))
-        }
+        syncUserProfileCache(data.user)
         setUser(data.user)
         return data.user
     }
 
     async function register(payload) {
         queryClient.clear()
-        localStorage.removeItem('seen_badges')
+        clearLegacyStorage()
         const { data } = await api.post('/register', payload)
         localStorage.setItem('token', data.token)
         localStorage.setItem('user', JSON.stringify(data.user))
+        syncUserProfileCache(data.user)
         setUser(data.user)
         return data.user
     }
@@ -156,8 +174,7 @@ export function AuthProvider({ children }) {
         // Immediately clear client state and caches for 0ms instant response
         localStorage.removeItem('token')
         localStorage.removeItem('user')
-        localStorage.removeItem('seen_badges')
-        localStorage.removeItem('user_profile_cache')
+        clearLegacyStorage()
         queryClient.clear()
         setUser(null)
     }

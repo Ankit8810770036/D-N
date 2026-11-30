@@ -9,11 +9,14 @@ const api = axios.create({
     },
 })
 
-// Attach Bearer token to every request
+// Attach Bearer token to every request & let Axios set multipart boundary for FormData
 api.interceptors.request.use((config) => {
     const token = localStorage.getItem('token')
     if (token) {
         config.headers.Authorization = `Bearer ${token}`
+    }
+    if (config.data instanceof FormData) {
+        delete config.headers['Content-Type']
     }
     return config
 })

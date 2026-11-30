@@ -249,17 +249,17 @@ export default function Planner() {
                     </h1>
                     <p className="page-subtitle">AI-powered meal plans with strict authentic slot balance (Breakfast, Lunch, Snacks, Dinner)</p>
                 </div>
-                <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
                     <button
                         onClick={() => setShowAiWeeklyModal(true)}
-                        className="h-10 sm:h-11 px-3.5 sm:px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-sm hover:shadow-md transition-transform flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap active:scale-95"
+                        className="col-span-2 sm:col-span-1 h-10 sm:h-11 px-3.5 sm:px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-sm hover:shadow-md transition-transform flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
                     >
                         <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 animate-pulse" />
                         <span>AI Weekly Plan</span>
                     </button>
                     <button
                         onClick={() => setShowCustomFoodModal(true)}
-                        className="h-10 sm:h-11 px-3.5 sm:px-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/40 text-orange-600 dark:text-orange-400 rounded-xl font-bold text-xs sm:text-sm hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-transform flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap active:scale-95"
+                        className="h-10 sm:h-11 px-3 sm:px-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/40 text-orange-600 dark:text-orange-400 rounded-xl font-bold text-xs sm:text-sm hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-transform flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
                     >
                         <span className="shrink-0 text-sm">🍎</span>
                         <span>Custom Food</span>
@@ -267,7 +267,7 @@ export default function Planner() {
                     </button>
                     <button
                         onClick={() => setIsScannerOpen(true)}
-                        className="h-10 sm:h-11 px-3.5 sm:px-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-emerald-600 dark:text-emerald-400 rounded-xl font-bold text-xs sm:text-sm hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-transform flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap active:scale-95"
+                        className="h-10 sm:h-11 px-3 sm:px-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-emerald-600 dark:text-emerald-400 rounded-xl font-bold text-xs sm:text-sm hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-transform flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
                     >
                         <Scan className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                         <span>Barcode Scan</span>
