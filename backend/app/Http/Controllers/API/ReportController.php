@@ -185,10 +185,11 @@ class ReportController extends Controller
 
                 $formattedBadges = $badges->map(function ($b) use ($badgeNameMap) {
                     return [
-                        'id'         => $b->id,
-                        'badge_type' => $b->badge_type,
-                        'badge_name' => $badgeNameMap[$b->badge_type] ?? ucwords(str_replace('_', ' ', $b->badge_type)),
-                        'earned_at'  => $b->earned_at,
+                        'id'            => $b->id,
+                        'badge_type'    => $b->badge_type,
+                        'badge_name'    => $badgeNameMap[$b->badge_type] ?? ucwords(str_replace('_', ' ', $b->badge_type)),
+                        'earned_at'     => $b->earned_at,
+                        'celebrated_at' => $b->celebrated_at,
                     ];
                 });
             } catch (\Throwable $e) {
@@ -236,5 +237,25 @@ class ReportController extends Controller
                 'badges'      => [],
             ]);
         }
+    }
+
+    /**
+     * Mark earned achievement badges as celebrated so they only celebrate once per user.
+     */
+    public function markBadgesSeen(Request $request)
+    {
+        $validated = $request->validate([
+            'badge_ids'   => 'required|array|min:1',
+            'badge_ids.*' => 'integer',
+        ]);
+
+        $updated = UserBadge::where('user_id', $request->user()->id)
+            ->whereIn('id', $validated['badge_ids'])
+            ->whereNull('celebrated_at')
+            ->update(['celebrated_at' => now()]);
+
+        return response()->json([
+            'marked' => $updated,
+        ]);
     }
 }

@@ -47,7 +47,7 @@ export default function ResetPassword() {
     }
 
     return (
-        <div className="min-h-[100dvh] lg:h-[100dvh] w-full relative flex flex-col items-center justify-center font-outfit bg-cover bg-center bg-slate-50 dark:bg-[#081c15] overflow-y-auto lg:overflow-hidden pt-18 sm:pt-20 pb-8 px-4 sm:px-6 transition-colors duration-300"
+        <div className="min-h-[100dvh] lg:h-[100dvh] w-full relative flex flex-col items-center justify-center font-outfit bg-cover bg-center bg-slate-50 dark:bg-[#060E0B] overflow-y-auto lg:overflow-hidden pt-18 sm:pt-20 pb-8 px-4 sm:px-6 transition-colors duration-300"
             style={{ backgroundImage: "url('https://images.unsplash.com/photo-1498837167922-41c3735b2385?auto=format&fit=crop&q=80')" }}>
             {/* Top Auth Navbar */}
             <AuthNavbar />
@@ -158,7 +158,7 @@ export default function ResetPassword() {
                             id="reset-password-btn"
                             type="submit"
                             disabled={loading || !passwordsMatch || !isStrong}
-                            className="w-full py-3.5 sm:py-4 mt-2 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black rounded-2xl hover:scale-[1.01] active:scale-[0.98] transition-all shadow-xl shadow-emerald-700/25 uppercase tracking-wider text-xs sm:text-sm flex justify-center items-center h-12 sm:h-14 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
+                            className="w-full py-3.5 sm:py-4 mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl hover:scale-[1.01] active:scale-[0.98] transition-all shadow-xl shadow-emerald-700/25 uppercase tracking-wider text-xs sm:text-sm flex justify-center items-center h-12 sm:h-14 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
                         >
                             {loading
                                 ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

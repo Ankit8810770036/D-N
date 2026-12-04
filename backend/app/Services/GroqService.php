@@ -31,7 +31,7 @@ class GroqService
      * @param string|null $customSystemInstruction  Optional personalized system context
      * @return string|null The chat reply, or null on failure.
      */
-    public function generateContent(array $parts, ?string $customSystemInstruction = null): ?string
+    public function generateContent(array $parts, ?string $customSystemInstruction = null, int $maxTokens = 450): ?string
     {
         if (empty($this->apiKey)) {
             return $this->getFallbackResponse($parts);
@@ -72,7 +72,7 @@ class GroqService
                             ['role' => 'user',   'content' => $userText],
                         ],
                         'temperature' => 0.35,
-                        'max_tokens'  => 450,
+                        'max_tokens'  => $maxTokens,
                     ]);
 
                 if ($response->successful()) {

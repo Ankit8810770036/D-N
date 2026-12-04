@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import api from '../services/api'
 import { getErrorMessage } from '../utils/errors'
-import { Sparkles, ArrowRight, CheckCircle2, XCircle, Utensils, Flame, Scale, Check, X, RefreshCw, Camera, Image as ImageIcon, RotateCw, AlertTriangle } from 'lucide-react'
+import { Sparkles, ArrowRight, CheckCircle2, XCircle, Utensils, Flame, Scale, Check, X, RefreshCw, Camera, Image as ImageIcon, RotateCw, AlertTriangle, Mic, MicOff } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 
@@ -52,6 +52,9 @@ export default function ChatBot() {
     const [isLoading, setIsLoading] = useState(false)
     const [selectedImage, setSelectedImage] = useState(null)
     const [loggingFoodId, setLoggingFoodId] = useState(null)
+    const [portionMultipliers, setPortionMultipliers] = useState({})
+    const [isListening, setIsListening] = useState(false)
+    const recognitionRef = useRef(null)
     const endOfMessagesRef = useRef(null)
     const fileInputRef = useRef(null)
     const cameraFallbackInputRef = useRef(null)
@@ -72,10 +75,89 @@ export default function ChatBot() {
         if (isOpen) {
             scrollToBottom()
         } else {
-            // Clean up camera stream if chatbot is closed
+            // Clean up camera stream & voice recognition if chatbot is closed
             stopCamera()
+            if (recognitionRef.current) {
+                try { recognitionRef.current.stop() } catch (_) {}
+                setIsListening(false)
+            }
         }
     }, [messages, isOpen])
+
+    useEffect(() => {
+        return () => {
+            if (recognitionRef.current) {
+                try { recognitionRef.current.abort() } catch (_) {}
+            }
+        }
+    }, [])
+
+    const toggleVoiceInput = () => {
+        if (isListening) {
+            try { recognitionRef.current?.stop() } catch (_) {}
+            setIsListening(false)
+            return
+        }
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+        if (!SpeechRecognition) {
+            toast.error('Voice input is not supported in this browser. Try Chrome or Edge.')
+            return
+        }
+
+        try {
+            const recognition = new SpeechRecognition()
+            recognition.lang = 'en-IN' // Recognizes both Indian English & Hinglish seamlessly
+            recognition.interimResults = true
+            recognition.continuous = false
+            recognition.maxAlternatives = 1
+
+            let finalTranscript = ''
+
+            recognition.onstart = () => {
+                setIsListening(true)
+            }
+
+            recognition.onresult = (event) => {
+                let interimTranscript = ''
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript + ' '
+                    } else {
+                        interimTranscript += transcript
+                    }
+                }
+                const combined = (finalTranscript + interimTranscript).trim()
+                if (combined) setInput(combined)
+            }
+
+            recognition.onerror = (event) => {
+                setIsListening(false)
+                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    toast.error('Microphone permission denied. Please allow mic access.')
+                } else if (event.error === 'no-speech') {
+                    toast('No speech detected. Tap the mic and try again.', { icon: '🎙️' })
+                } else if (event.error !== 'aborted') {
+                    toast.error('Could not capture voice. Please try again.')
+                }
+            }
+
+            recognition.onend = () => {
+                setIsListening(false)
+                const spoken = finalTranscript.trim()
+                if (spoken) {
+                    setInput(spoken)
+                }
+            }
+
+            recognitionRef.current = recognition
+            recognition.start()
+        } catch {
+            setIsListening(false)
+            toast.error('Unable to start voice recognition.')
+        }
+    }
 
     // Manage camera stream attachment to video element
     useEffect(() => {
@@ -163,24 +245,56 @@ export default function ChatBot() {
         startCamera(nextMode)
     }
 
-    const handleImageChange = (e) => {
+    const compressImageForVision = (file) => new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onerror = reject
+        reader.onload = () => {
+            const img = new Image()
+            img.onerror = () => resolve({
+                data: reader.result.split(',')[1],
+                mimeType: file.type || 'image/jpeg',
+                previewUrl: reader.result
+            })
+            img.onload = () => {
+                const MAX_DIM = 1024
+                let { width, height } = img
+                if (width > MAX_DIM || height > MAX_DIM) {
+                    const scale = Math.min(MAX_DIM / width, MAX_DIM / height)
+                    width = Math.round(width * scale)
+                    height = Math.round(height * scale)
+                }
+                const canvas = document.createElement('canvas')
+                canvas.width = width
+                canvas.height = height
+                const ctx = canvas.getContext('2d')
+                ctx.drawImage(img, 0, 0, width, height)
+                const compressedUrl = canvas.toDataURL('image/jpeg', 0.82)
+                resolve({
+                    data: compressedUrl.split(',')[1],
+                    mimeType: 'image/jpeg',
+                    previewUrl: compressedUrl
+                })
+            }
+            img.src = reader.result
+        }
+        reader.readAsDataURL(file)
+    })
+
+    const handleImageChange = async (e) => {
         const file = e.target.files[0]
         if (!file) return
 
         if (!file.type.startsWith('image/')) {
-            alert('Please select a valid image file.')
+            toast.error('Please select a valid image file.')
             return
         }
 
-        const reader = new FileReader()
-        reader.onload = () => {
-            setSelectedImage({
-                data: reader.result.split(',')[1],
-                mimeType: file.type,
-                previewUrl: reader.result
-            })
+        try {
+            const compressed = await compressImageForVision(file)
+            setSelectedImage(compressed)
+        } catch {
+            toast.error('Could not process image. Please try another photo.')
         }
-        reader.readAsDataURL(file)
     }
 
     const sendUserQuery = async (queryText, attachedImage = null) => {
@@ -266,16 +380,23 @@ export default function ChatBot() {
             return
         }
 
-        // User confirmed eating: Log food and adjust meal plan
+        // User confirmed eating: Log food and adjust meal plan (scaled by selected portion multiplier)
+        const mult = portionMultipliers[msgId] || 1
+        const scaledCalories = Math.round((food.calories || 250) * mult)
+        const scaledProtein = Math.round((food.protein || 0) * mult * 10) / 10
+        const scaledCarbs = Math.round((food.carbs || 0) * mult * 10) / 10
+        const scaledFat = Math.round((food.fat || 0) * mult * 10) / 10
+        const scaledPortion = mult === 1 ? (food.portion || '1 serving') : `${mult}x (${food.portion || '1 serving'})`
+
         setLoggingFoodId(msgId)
         try {
             const res = await api.post('/chat/log-food', {
                 food_name: food.name || 'Analyzed Meal',
-                calories: food.calories || 250,
-                protein: food.protein || 0,
-                carbs: food.carbs || 0,
-                fat: food.fat || 0,
-                portion: food.portion || '1 serving',
+                calories: scaledCalories,
+                protein: scaledProtein,
+                carbs: scaledCarbs,
+                fat: scaledFat,
+                portion: scaledPortion,
                 adjust_meal_plan: true
             })
 
@@ -331,7 +452,7 @@ export default function ChatBot() {
         <div className="fixed bottom-20 sm:bottom-6 right-3 sm:right-6 z-40 flex flex-col items-end">
             {/* Chat Window */}
             {isOpen && (
-                <div className="w-[calc(100vw-1.5rem)] sm:w-96 max-w-sm bg-white dark:bg-[#0c241a] border border-slate-200/90 dark:border-white/10 shadow-2xl rounded-3xl flex flex-col overflow-hidden mb-3 transition-transform duration-200 transform origin-bottom-right max-h-[82dvh] sm:max-h-[75dvh]">
+                <div className="w-[calc(100vw-1.5rem)] sm:w-96 max-w-sm bg-white dark:bg-[#0E1B16] border border-slate-200/90 dark:border-white/10 shadow-2xl rounded-3xl flex flex-col overflow-hidden mb-3 transition-transform duration-200 transform origin-bottom-right max-h-[82dvh] sm:max-h-[75dvh]">
                     {/* Header */}
                     <div className="bg-gradient-to-r from-[#1b4332] via-[#2d6a4f] to-[#40916c] p-3.5 sm:p-4 text-white flex justify-between items-center z-10 relative shadow-sm flex-shrink-0">
                         <div className="flex items-center gap-2.5">
@@ -358,7 +479,7 @@ export default function ChatBot() {
                     </div>
 
                     {/* Messages Area */}
-                    <div className="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto bg-slate-50/70 dark:bg-gray-900/60 flex flex-col gap-3.5 h-72 sm:h-96">
+                    <div className="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto bg-slate-50/70 dark:bg-[#060E0B]/60 flex flex-col gap-3.5 h-72 sm:h-96">
                         {messages.map((msg) => (
                             <div
                                 key={msg.id}
@@ -366,8 +487,8 @@ export default function ChatBot() {
                             >
                                 <div
                                     className={`relative max-w-[90%] px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed ${msg.type === 'user'
-                                        ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-br-sm shadow-md'
-                                        : 'bg-white dark:bg-gray-800 text-slate-800 dark:text-gray-100 rounded-bl-sm shadow-sm border border-slate-200/80 dark:border-gray-700'
+                                        ? 'bg-emerald-700 text-white rounded-br-sm shadow-md'
+                                        : 'bg-white dark:bg-[#0E1B16] text-slate-800 dark:text-gray-100 rounded-bl-sm shadow-sm border border-slate-200/80 dark:border-gray-700'
                                         }`}
                                 >
                                     {msg.image && (
@@ -377,8 +498,15 @@ export default function ChatBot() {
                                 </div>
 
                                 {/* Food Analysis & Interactive Calorie Logging Card */}
-                                {msg.type === 'bot' && msg.detectedFood && (
-                                    <div className="mt-2.5 w-full max-w-[95%] bg-white dark:bg-gray-800/90 rounded-2xl p-3 border border-emerald-200/80 dark:border-emerald-800/50 shadow-sm">
+                                {msg.type === 'bot' && msg.detectedFood && (() => {
+                                    const mult = portionMultipliers[msg.id] || 1
+                                    const dispCal = Math.round((msg.detectedFood.calories || 0) * mult)
+                                    const dispPro = Math.round((msg.detectedFood.protein || 0) * mult * 10) / 10
+                                    const dispCarb = Math.round((msg.detectedFood.carbs || 0) * mult * 10) / 10
+                                    const dispFat = Math.round((msg.detectedFood.fat || 0) * mult * 10) / 10
+
+                                    return (
+                                    <div className="mt-2.5 w-full max-w-[95%] bg-white dark:bg-[#0E1B16]/90 rounded-2xl p-3 border border-emerald-200/80 dark:border-emerald-800/50 shadow-sm">
                                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-gray-700">
                                             <div className="flex items-center gap-1.5 min-w-0">
                                                 <span className="p-1 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
@@ -389,31 +517,56 @@ export default function ChatBot() {
                                                         {msg.detectedFood.name}
                                                     </h4>
                                                     <p className="text-[10px] text-slate-500 dark:text-gray-400 truncate">
-                                                        Portion: {msg.detectedFood.portion || '1 serving'}
+                                                        Portion: {mult === 1 ? (msg.detectedFood.portion || '1 serving') : `${mult}x (${msg.detectedFood.portion || '1 serving'})`}
                                                     </p>
                                                 </div>
                                             </div>
                                             <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
                                                 <Flame className="w-3 h-3 text-amber-500" />
-                                                {msg.detectedFood.calories} kcal
+                                                {dispCal} kcal
                                             </span>
                                         </div>
 
                                         {/* Macro breakdown pills */}
                                         <div className="grid grid-cols-3 gap-1.5 py-2">
-                                            <div className="bg-slate-50 dark:bg-gray-900/70 p-1.5 rounded-lg text-center border border-slate-100 dark:border-gray-800">
+                                            <div className="bg-slate-50 dark:bg-[#060E0B]/70 p-1.5 rounded-lg text-center border border-slate-100 dark:border-gray-800">
                                                 <span className="text-[9px] text-slate-400 block font-medium">Protein</span>
-                                                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{msg.detectedFood.protein}g</span>
+                                                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{dispPro}g</span>
                                             </div>
-                                            <div className="bg-slate-50 dark:bg-gray-900/70 p-1.5 rounded-lg text-center border border-slate-100 dark:border-gray-800">
+                                            <div className="bg-slate-50 dark:bg-[#060E0B]/70 p-1.5 rounded-lg text-center border border-slate-100 dark:border-gray-800">
                                                 <span className="text-[9px] text-slate-400 block font-medium">Carbs</span>
-                                                <span className="text-xs font-bold text-sky-600 dark:text-sky-400">{msg.detectedFood.carbs}g</span>
+                                                <span className="text-xs font-bold text-sky-600 dark:text-sky-400">{dispCarb}g</span>
                                             </div>
-                                            <div className="bg-slate-50 dark:bg-gray-900/70 p-1.5 rounded-lg text-center border border-slate-100 dark:border-gray-800">
+                                            <div className="bg-slate-50 dark:bg-[#060E0B]/70 p-1.5 rounded-lg text-center border border-slate-100 dark:border-gray-800">
                                                 <span className="text-[9px] text-slate-400 block font-medium">Fat</span>
-                                                <span className="text-xs font-bold text-amber-600 dark:text-amber-400">{msg.detectedFood.fat}g</span>
+                                                <span className="text-xs font-bold text-amber-600 dark:text-amber-400">{dispFat}g</span>
                                             </div>
                                         </div>
+
+                                        {/* Portion multiplier */}
+                                        {msg.foodStatus === 'pending' && (
+                                            <div className="flex items-center justify-between gap-1.5 pb-2">
+                                                <span className="text-[10px] font-medium text-slate-500 dark:text-gray-400 flex items-center gap-1">
+                                                    <Scale className="w-3 h-3" /> Portion:
+                                                </span>
+                                                <div className="flex gap-1">
+                                                    {[0.5, 1, 1.5, 2].map((val) => (
+                                                        <button
+                                                            key={val}
+                                                            type="button"
+                                                            onClick={() => setPortionMultipliers(prev => ({ ...prev, [msg.id]: val }))}
+                                                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors ${
+                                                                mult === val
+                                                                    ? 'bg-emerald-600 text-white'
+                                                                    : 'bg-slate-100 dark:bg-gray-700 text-slate-600 dark:text-gray-300 hover:bg-slate-200 dark:hover:bg-gray-600'
+                                                            }`}
+                                                        >
+                                                            {val}x
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
 
                                         {/* Interactive Confirmation Section */}
                                         {msg.foodStatus === 'pending' && (
@@ -426,7 +579,7 @@ export default function ChatBot() {
                                                         type="button"
                                                         onClick={() => handleFoodAction(msg.id, msg.detectedFood, true)}
                                                         disabled={loggingFoodId === msg.id}
-                                                        className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-[11px] font-bold py-1.5 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95"
+                                                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold py-1.5 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-95"
                                                     >
                                                         {loggingFoodId === msg.id ? (
                                                             <>
@@ -469,7 +622,8 @@ export default function ChatBot() {
                                             </div>
                                         )}
                                     </div>
-                                )}
+                                    )
+                                })()}
 
                                 {/* Dynamic Clickable Suggestions / Prompt Chips */}
                                 {msg.type === 'bot' && msg.suggestions && msg.suggestions.length > 0 && (
@@ -498,7 +652,7 @@ export default function ChatBot() {
 
                         {isLoading && (
                             <div className="flex justify-start">
-                                <div className="bg-white dark:bg-gray-800 text-slate-500 dark:text-gray-400 rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm border border-slate-200/80 dark:border-gray-700 flex items-center gap-1.5">
+                                <div className="bg-white dark:bg-[#0E1B16] text-slate-500 dark:text-gray-400 rounded-2xl rounded-bl-sm px-4 py-3 shadow-sm border border-slate-200/80 dark:border-gray-700 flex items-center gap-1.5">
                                     <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
                                     <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
                                     <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-bounce"></div>
@@ -511,7 +665,7 @@ export default function ChatBot() {
 
                     {/* Image Preview Area */}
                     {selectedImage && (
-                        <div className="px-3.5 py-2 bg-slate-50 dark:bg-gray-800 border-t border-slate-100 dark:border-gray-700 flex items-center justify-between">
+                        <div className="px-3.5 py-2 bg-slate-50 dark:bg-[#0E1B16] border-t border-slate-100 dark:border-gray-700 flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <img src={selectedImage.previewUrl} alt="preview" className="h-10 w-10 object-cover rounded-lg shadow-sm border border-slate-200 dark:border-gray-600" />
                                 <div>
@@ -628,7 +782,7 @@ export default function ChatBot() {
                                         <button
                                             type="button"
                                             onClick={confirmPhoto}
-                                            className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-xs font-bold text-white shadow-lg shadow-emerald-700/30 flex items-center justify-center gap-1.5 transition-all"
+                                            className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white shadow-lg shadow-emerald-700/30 flex items-center justify-center gap-1.5 transition-all"
                                         >
                                             <Check className="w-4 h-4 stroke-[3]" />
                                             <span>Use Photo</span>
@@ -681,7 +835,7 @@ export default function ChatBot() {
                     )}
 
                     {/* Input Area */}
-                    <form onSubmit={handleSend} className="p-2 sm:p-2.5 bg-white dark:bg-gray-800 border-t border-slate-100 dark:border-gray-700 flex gap-1 sm:gap-1.5 items-center">
+                    <form onSubmit={handleSend} className="p-2 sm:p-2.5 bg-white dark:bg-[#0E1B16] border-t border-slate-100 dark:border-gray-700 flex gap-1 sm:gap-1.5 items-center">
                         <input
                             type="file"
                             accept="image/*"
@@ -720,18 +874,34 @@ export default function ChatBot() {
                             <ImageIcon className="w-5 h-5" />
                         </button>
 
+                        {/* Voice Meal Logging Button (English + Hinglish) */}
+                        <button
+                            type="button"
+                            onClick={toggleVoiceInput}
+                            disabled={isLoading}
+                            className={`relative transition-colors p-2 rounded-full focus:outline-none shrink-0 ${
+                                isListening
+                                    ? 'bg-rose-500 text-white animate-pulse shadow-sm shadow-rose-500/40'
+                                    : 'text-slate-500 hover:text-emerald-600 dark:text-gray-400 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-gray-700'
+                            }`}
+                            title={isListening ? 'Stop listening' : 'Speak your meal (English / Hinglish)'}
+                            aria-label={isListening ? 'Stop voice input' : 'Start voice meal logging'}
+                        >
+                            {isListening ? <MicOff className="w-4 h-4 sm:w-5 sm:h-5" /> : <Mic className="w-4 h-4 sm:w-5 sm:h-5" />}
+                        </button>
+
                         <input
                             type="text"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            placeholder="Ask a diet question or snap food photo..."
-                            className="flex-1 bg-slate-50 dark:bg-gray-900 border border-slate-200 dark:border-gray-600 text-slate-900 dark:text-white text-xs sm:text-sm rounded-full px-3 py-2 sm:py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-gray-500 min-w-0"
+                            placeholder={isListening ? 'Listening... speak your meal' : 'Ask or speak meal (e.g. 2 paratha & chai)...'}
+                            className="flex-1 bg-slate-50 dark:bg-[#060E0B] border border-slate-200 dark:border-gray-600 text-slate-900 dark:text-white text-xs sm:text-sm rounded-full px-3 py-2 sm:py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-gray-500 min-w-0"
                             disabled={isLoading}
                         />
                         <button
                             type="submit"
                             disabled={isLoading || (!input.trim() && !selectedImage)}
-                            className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-gradient-to-br from-emerald-600 to-teal-800 text-white rounded-full hover:shadow-lg hover:scale-105 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none shadow-md shrink-0 focus:outline-none"
+                            className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-emerald-700 text-white rounded-full hover:shadow-lg hover:scale-105 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none shadow-md shrink-0 focus:outline-none"
                             aria-label="Send query"
                         >
                             <svg className="w-4 h-4 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -747,7 +917,7 @@ export default function ChatBot() {
                 onClick={() => setIsOpen(!isOpen)}
                 className={`relative w-13 h-13 sm:w-14 sm:h-14 min-w-[52px] min-h-[52px] sm:min-w-[56px] sm:min-h-[56px] rounded-full flex items-center justify-center shadow-2xl transition-transform duration-200 hover:scale-105 active:scale-95 focus:outline-none focus:ring-4 focus:ring-emerald-500/30 ${isOpen
                     ? 'bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-gray-200 rotate-90 scale-90 hover:bg-slate-200 shadow-md'
-                    : 'bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white shadow-xl shadow-emerald-900/40 ring-2 ring-white/20'
+                    : 'bg-emerald-700 text-white shadow-xl shadow-emerald-900/40 ring-2 ring-white/20'
                     }`}
                 aria-label="Toggle AI Nutrition Chatbot"
             >
@@ -755,7 +925,7 @@ export default function ChatBot() {
                 {!isOpen && (
                     <span className="absolute -top-1 -right-1 flex h-4 w-4">
                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white dark:border-[#081c15]"></span>
+                        <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white dark:border-[#060E0B]"></span>
                     </span>
                 )}
 

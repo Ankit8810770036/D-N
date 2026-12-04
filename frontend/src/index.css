@@ -4,13 +4,47 @@
 
 @layer base {
   :root {
-    --brand-green: #059669;
-    --brand-light: #10b981;
-    --brand-gold: #f59e0b;
-    --brand-dark: #064e3b;
-    --brand-cream: #f8fafc;
-    --glass-bg: rgba(255, 255, 255, 0.85);
-    --glass-border: rgba(226, 232, 240, 0.8);
+    --bg-page: #F4F9F6;
+    --bg-sidebar: #FFFFFF;
+    --surface-card: #FFFFFF;
+    --surface-raised: #EEF5F1;
+    --border-subtle: #DCE8E1;
+    --text-primary: #0B1F17;
+    --text-secondary: #4B6358;
+    --text-muted: #647D71;
+    --brand-primary: #047857;
+    --brand-tint: #DDF5E8;
+    --brand-on-primary: #FFFFFF;
+    --macro-protein: #059669;
+    --macro-carbs: #2563EB;
+    --macro-fat: #D97706;
+    --accent-amber: #B45309;
+    --accent-amber-tint: #FEF3C7;
+    --status-danger: #DC2626;
+    --brand-green: #047857;
+    --brand-light: #34D399;
+    --brand-gold: #B45309;
+    --brand-dark: #060E0B;
+  }
+
+  .dark {
+    --bg-page: #060E0B;
+    --bg-sidebar: #09130F;
+    --surface-card: #0E1B16;
+    --surface-raised: #14271F;
+    --border-subtle: #1B332A;
+    --text-primary: #ECF7F1;
+    --text-secondary: #93AFA2;
+    --text-muted: #678578;
+    --brand-primary: #34D399;
+    --brand-tint: #11382B;
+    --brand-on-primary: #04130D;
+    --macro-protein: #34D399;
+    --macro-carbs: #60A5FA;
+    --macro-fat: #FBBF24;
+    --accent-amber: #FBBF24;
+    --accent-amber-tint: #32280E;
+    --status-danger: #F87171;
   }
 
   html {
@@ -28,11 +62,7 @@
   }
 
   body {
-    @apply bg-[#f8fafc] min-h-screen text-slate-800 dark:bg-none dark:bg-[#081c15] dark:text-white;
-    background-image: 
-      radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.035) 0px, transparent 50%),
-      radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.03) 0px, transparent 50%),
-      radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.025) 0px, transparent 50%);
+    @apply bg-[#F4F9F6] min-h-screen text-[#0B1F17] dark:bg-none dark:bg-[#060E0B] dark:text-[#ECF7F1];
     font-family: 'Inter', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     padding-top: env(safe-area-inset-top, 0px);
@@ -61,6 +91,7 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -76,91 +107,97 @@
 
   /* Cards */
   .card {
-    @apply bg-white rounded-[2rem] shadow-premium border border-slate-200/80 p-7 transition-all duration-300 dark:bg-black/40 dark:backdrop-blur-md dark:border-white/20 dark:shadow-none w-full min-w-0;
+    @apply bg-white rounded-2xl shadow-premium border border-[#DCE8E1] p-5 sm:p-6 transition-all duration-200 dark:bg-[#0E1B16] dark:border-[#1B332A] dark:shadow-none w-full min-w-0;
   }
 
   .card-hover {
-    @apply hover:translate-y-[-3px] hover:shadow-xl hover:shadow-emerald-950/5 hover:border-emerald-300/60 dark:hover:shadow-[0_0_30px_rgba(34,197,94,0.1)] dark:hover:border-emerald-400/40;
+    @apply hover:translate-y-[-2px] hover:shadow-lg hover:shadow-slate-900/5 hover:border-[#047857]/30 dark:hover:border-[#34D399]/30;
   }
 
   .card-glass {
-    @apply rounded-[2rem] border border-slate-200/80 p-6 bg-white/80 backdrop-blur-xl shadow-lg shadow-slate-900/5 dark:bg-black/40 dark:border-white/20;
-    background: var(--glass-bg);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    @apply rounded-2xl border border-[#DCE8E1] p-5 sm:p-6 bg-white/95 backdrop-blur-md shadow-sm dark:bg-[#0E1B16]/95 dark:backdrop-blur-md dark:border-[#1B332A];
   }
 
-  /* Buttons */
+  /* Buttons — unified height & radius */
   .btn-primary {
-    @apply bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-800 hover:from-emerald-700 hover:to-teal-900 active:scale-[0.98] text-white font-bold py-3.5 px-8 rounded-2xl transition-all duration-300 shadow-lg shadow-emerald-700/20 hover:shadow-emerald-700/30 flex items-center justify-center gap-2;
+    @apply h-10 sm:h-11 bg-[#047857] hover:bg-[#065f46] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold px-4 sm:px-5 rounded-xl border border-[#047857] transition-all duration-150 shadow-sm inline-flex items-center justify-center gap-2 dark:bg-[#34D399] dark:hover:bg-[#2bc08a] dark:text-[#04130D] dark:border-[#34D399] dark:font-bold;
   }
 
   .btn-secondary {
-    @apply bg-white hover:bg-slate-50 border border-slate-200/90 hover:border-slate-300 text-slate-700 hover:text-slate-900 font-bold py-3.5 px-8 rounded-2xl transition-all duration-300 shadow-sm hover:shadow active:scale-[0.98] dark:bg-black/40 dark:border-white/20 dark:text-white dark:hover:bg-white/10 dark:hover:border-white/30;
+    @apply h-10 sm:h-11 bg-[#EEF5F1] hover:bg-[#E2EFE8] border border-[#DCE8E1] text-[#0B1F17] text-xs sm:text-sm font-semibold px-4 sm:px-5 rounded-xl transition-all duration-150 shadow-sm active:scale-[0.98] inline-flex items-center justify-center gap-2 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#ECF7F1] dark:hover:bg-[#1A3127] dark:hover:border-[#26463a];
   }
 
   .btn-gold {
-    @apply bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:scale-[0.98] text-white font-bold py-3.5 px-8 rounded-2xl transition-all duration-300 shadow-lg shadow-amber-500/25;
+    @apply h-10 sm:h-11 bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#B45309]/30 active:scale-[0.98] text-[#B45309] text-xs sm:text-sm font-semibold px-4 sm:px-5 rounded-xl transition-all duration-150 shadow-sm inline-flex items-center justify-center gap-2 dark:bg-[#FBBF24] dark:hover:bg-[#f5b414] dark:text-[#04130D] dark:border-[#FBBF24] dark:font-bold;
+  }
+
+  /* Unified Selectable Option / Tab Active State */
+  .option-active {
+    @apply bg-[#DDF5E8] border-[#047857] text-[#047857] shadow-sm dark:bg-[#11382B] dark:border-[#34D399]/60 dark:text-[#34D399] dark:ring-1 dark:ring-[#34D399]/25;
+  }
+
+  .option-idle {
+    @apply border-[#DCE8E1] dark:border-[#1B332A] text-[#4B6358] dark:text-[#93AFA2] hover:border-[#047857]/40 dark:hover:border-[#34D399]/40 dark:hover:text-[#ECF7F1];
   }
 
   /* Form inputs & Selects */
   .input-field {
-    @apply w-full border border-slate-200 rounded-2xl px-5 py-3.5 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 transition-all duration-200 bg-white hover:border-slate-300 shadow-sm dark:bg-black/40 dark:backdrop-blur-md dark:border-white/20 dark:text-white dark:placeholder-white/40 dark:focus:ring-0 dark:focus:border-green-400 dark:focus:shadow-[0_0_20px_rgba(34,197,94,0.4)] dark:focus:bg-black/60 dark:hover:bg-black/50;
+    @apply w-full border border-[#DCE8E1] rounded-xl px-3.5 py-2.5 text-sm text-[#0B1F17] placeholder-[#647D71] focus:outline-none focus:ring-2 focus:ring-[#047857]/20 focus:border-[#047857] transition-all duration-150 bg-[#EEF5F1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#ECF7F1] dark:placeholder-[#678578] dark:focus:ring-2 dark:focus:ring-[#34D399]/20 dark:focus:border-[#34D399] dark:hover:border-[#26463a];
   }
 
   /* Dropdowns and Select Fields */
   select.input-field,
   .select-field {
-    @apply w-full border border-slate-200 rounded-2xl pl-5 pr-11 py-3.5 text-slate-800 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-600 transition-all duration-200 bg-white hover:border-slate-300 shadow-sm cursor-pointer appearance-none font-semibold text-sm dark:bg-[#0c241a] dark:backdrop-blur-md dark:border-white/20 dark:text-white dark:focus:ring-0 dark:focus:border-green-400 dark:focus:shadow-[0_0_20px_rgba(34,197,94,0.3)] dark:hover:border-white/30;
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23059669' stroke-width='2.5'%3e%3cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3e%3c/svg%3e");
-    background-position: right 1.15rem center;
+    @apply w-full border border-[#DCE8E1] rounded-xl pl-3.5 pr-10 py-2.5 text-[#0B1F17] focus:outline-none focus:ring-2 focus:ring-[#047857]/20 focus:border-[#047857] transition-all duration-150 bg-[#EEF5F1] hover:border-[#047857]/40 cursor-pointer appearance-none font-medium text-sm dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#ECF7F1] dark:focus:ring-2 dark:focus:ring-[#34D399]/20 dark:focus:border-[#34D399] dark:hover:border-[#26463a];
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23047857' stroke-width='2.5'%3e%3cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3e%3c/svg%3e");
+    background-position: right 0.9rem center;
     background-repeat: no-repeat;
-    background-size: 1.15em;
+    background-size: 1.05em;
   }
 
   .dark select.input-field,
   .dark .select-field {
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2334d399' stroke-width='2.5'%3e%3cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3e%3c/svg%3e");
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2334D399' stroke-width='2.5'%3e%3cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3e%3c/svg%3e");
   }
 
   /* Compact select field variant */
   .select-sm {
-    @apply py-2 pl-3.5 pr-8 text-xs rounded-xl font-bold border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0c241a] text-slate-700 dark:text-slate-200 cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-all shadow-sm;
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23059669' stroke-width='2'%3e%3cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3e%3c/svg%3e");
+    @apply py-2 pl-3.5 pr-8 text-xs rounded-xl font-semibold border border-[#DCE8E1] dark:border-[#1B332A] bg-[#EEF5F1] dark:bg-[#14271F] text-[#0B1F17] dark:text-[#ECF7F1] cursor-pointer appearance-none focus:outline-none focus:ring-2 focus:ring-[#047857]/25 dark:focus:ring-[#34D399]/25 transition-all;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23047857' stroke-width='2'%3e%3cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3e%3c/svg%3e");
     background-position: right 0.65rem center;
     background-repeat: no-repeat;
     background-size: 0.9em;
   }
 
   .dark .select-sm {
-    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2334d399' stroke-width='2'%3e%3cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3e%3c/svg%3e");
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2334D399' stroke-width='2'%3e%3cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3e%3c/svg%3e");
   }
 
   /* Dropdown Option List Polish */
   select option {
-    background-color: #ffffff;
-    color: #0f172a;
-    font-weight: 600;
+    background-color: #FFFFFF;
+    color: #0B1F17;
+    font-weight: 500;
     padding: 10px 14px;
   }
 
   .dark select option {
-    background-color: #0c241a;
-    color: #f8fafc;
-    font-weight: 600;
+    background-color: #0E1B16;
+    color: #ECF7F1;
+    font-weight: 500;
   }
 
   .input-label {
-    @apply block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1 dark:text-white/80;
+    @apply block text-xs font-bold text-[#4B6358] uppercase tracking-wider mb-2 ml-1 dark:text-[#93AFA2];
   }
 
   /* Sidebar */
   .sidebar-link {
-    @apply flex items-center gap-3 px-5 py-3.5 rounded-2xl text-slate-600 hover:bg-emerald-50/80 hover:text-emerald-800 transition-all duration-200 font-semibold text-sm tracking-tight dark:text-white/60 dark:hover:bg-white/5 dark:hover:text-white;
+    @apply flex items-center gap-3 px-4 py-2 rounded-xl border border-transparent text-[#4B6358] hover:bg-[#EEF5F1] hover:text-[#0B1F17] transition-colors duration-150 font-semibold text-sm tracking-tight dark:text-[#93AFA2] dark:hover:bg-[#14271F] dark:hover:text-[#ECF7F1];
   }
 
   .sidebar-link.active {
-    @apply bg-gradient-to-r from-emerald-600 to-teal-700 text-white shadow-lg shadow-emerald-700/25 font-bold dark:shadow-[0_0_20px_rgba(34,197,94,0.2)];
+    @apply bg-[#DDF5E8] text-[#047857] border border-[#047857]/30 font-bold shadow-sm dark:bg-[#11382B] dark:text-[#34D399] dark:border-[#34D399]/35;
   }
 
   /* Badges */
@@ -169,45 +206,49 @@
   }
 
   .badge-green {
-    @apply bg-emerald-50 text-emerald-800 border border-emerald-200/90 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800/50;
+    @apply bg-[#DDF5E8] text-[#047857] border border-[#047857]/25 dark:bg-[#11382B] dark:text-[#34D399] dark:border-[#34D399]/30;
   }
 
   .badge-gold {
-    @apply bg-amber-50 text-amber-800 border border-amber-200/90 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800/50;
+    @apply bg-[#FEF3C7] text-[#B45309] border border-[#B45309]/25 dark:bg-[#32280E] dark:text-[#FBBF24] dark:border-[#FBBF24]/30;
   }
 
   .badge-red {
-    @apply bg-rose-50 text-rose-800 border border-rose-200/90 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800/50;
+    @apply bg-rose-50 text-[#DC2626] border border-[#DC2626]/25 dark:bg-[#2c1215] dark:text-[#F87171] dark:border-[#F87171]/30;
   }
 
   .badge-blue {
-    @apply bg-sky-50 text-sky-800 border border-sky-200/90 dark:bg-sky-900/30 dark:text-sky-400 dark:border-sky-800/50;
+    @apply bg-blue-50 text-[#2563EB] border border-[#2563EB]/25 dark:bg-[#10263b] dark:text-[#60A5FA] dark:border-[#60A5FA]/30;
   }
 
   /* Metric card */
   .metric-card {
-    @apply card flex flex-col items-center justify-center text-center gap-1 p-6 relative overflow-hidden bg-white/95 border border-slate-200/90 shadow-sm hover:border-emerald-200/80 transition-all dark:bg-black/40 dark:backdrop-blur-md dark:border-white/20;
+    @apply card flex flex-col items-center justify-center text-center gap-1 p-4 sm:p-5 relative overflow-hidden;
   }
 
   .metric-val {
-    @apply text-3xl font-black text-slate-900 tracking-tight dark:text-white;
+    @apply text-2xl sm:text-3xl font-black text-[#0B1F17] tracking-tight tabular-nums dark:text-[#ECF7F1];
   }
 
   .metric-lbl {
-    @apply text-[11px] text-slate-500 font-bold uppercase tracking-wider dark:text-white/50;
+    @apply text-[11px] text-[#4B6358] font-bold uppercase tracking-wider dark:text-[#93AFA2];
   }
 
   /* Page header */
   .page-header {
-    @apply mb-8;
+    @apply mb-6;
   }
 
   .page-title {
-    @apply text-3xl sm:text-4xl font-black text-slate-900 tracking-tight dark:text-white;
+    @apply text-2xl sm:text-3xl font-extrabold text-[#0B1F17] tracking-tight dark:text-[#ECF7F1];
   }
 
   .page-subtitle {
-    @apply text-slate-500 mt-1.5 text-sm sm:text-base font-medium max-w-2xl dark:text-white/60;
+    @apply text-[#647D71] mt-1 text-xs sm:text-sm font-medium max-w-2xl dark:text-[#678578];
+  }
+
+  .section-title {
+    @apply text-base sm:text-lg font-bold text-[#0B1F17] tracking-tight dark:text-[#ECF7F1];
   }
 
   /* Animation Utilities */
@@ -312,26 +353,21 @@
 
 /* Mobile & Phone Orientation Flexibility */
 @media (max-width: 640px) {
-  .card, .metric-card {
+  .card,
+  .metric-card {
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    padding: 1.25rem !important;
-    border-radius: 1.5rem !important;
-  }
-  .page-title {
-    font-size: 1.65rem !important;
-  }
-  .page-subtitle {
-    font-size: 0.875rem !important;
-  }
-  .metric-card {
     padding: 1rem !important;
-    border-radius: 1.25rem !important;
+    border-radius: 1rem !important;
   }
-  .btn-primary, .btn-secondary, .btn-gold {
-    padding-left: 1.25rem !important;
-    padding-right: 1.25rem !important;
+
+  .page-title {
+    font-size: 1.5rem !important;
+  }
+
+  .page-subtitle {
+    font-size: 0.8125rem !important;
   }
 }
 
@@ -340,6 +376,7 @@
   .page-header {
     margin-bottom: 1.25rem !important;
   }
+
   .card {
     padding: 1rem !important;
     border-radius: 1.25rem !important;

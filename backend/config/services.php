@@ -52,4 +52,21 @@ return [
         'model' => env('GROQ_MODEL', 'openai/gpt-oss-120b'),
     ],
 
+    'media' => [
+        'driver' => env('MEDIA_STORAGE_DRIVER', 'auto'),
+    ],
+
+    'cloudinary' => [
+        'url'        => env('CLOUDINARY_URL', ''),
+        'cloud_name' => env('CLOUDINARY_CLOUD_NAME', ''),
+        'api_key'    => env('CLOUDINARY_API_KEY', ''),
+        'api_secret' => env('CLOUDINARY_API_SECRET', ''),
+    ],
+
+    'imagekit' => [
+        'public_key'   => env('IMAGEKIT_PUBLIC_KEY', ''),
+        'private_key'  => env('IMAGEKIT_PRIVATE_KEY', ''),
+        'url_endpoint' => env('IMAGEKIT_URL_ENDPOINT', ''),
+    ],
+
 ];

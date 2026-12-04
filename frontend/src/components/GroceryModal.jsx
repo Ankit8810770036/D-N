@@ -52,9 +52,9 @@ export default function GroceryModal({ isOpen, onClose }) {
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
-            <div className="bg-white dark:bg-[#0d2b1f] border border-slate-200 dark:border-white/10 rounded-[32px] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90dvh] landscape:max-h-[95dvh] animate-in zoom-in-95 duration-300">
+            <div className="bg-white dark:bg-[#0E1B16] border border-slate-200 dark:border-white/10 rounded-[32px] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90dvh] landscape:max-h-[95dvh] animate-in zoom-in-95 duration-300">
                 {/* Header */}
-                <div className="p-6 bg-gradient-to-r from-emerald-700 to-teal-700 text-white flex justify-between items-center shadow-lg shrink-0">
+                <div className="p-6 bg-emerald-700 text-white flex justify-between items-center shadow-lg shrink-0">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shadow-inner">🛒</div>
                         <div>
@@ -85,13 +85,13 @@ export default function GroceryModal({ isOpen, onClose }) {
                                     className={`group flex items-center gap-4 p-4 rounded-2xl border cursor-pointer transition-all active:scale-[0.98]
                                         ${item.is_bought
                                             ? 'bg-slate-100/60 dark:bg-white/5 border-slate-200/60 dark:border-white/5 opacity-60'
-                                            : 'bg-white dark:bg-gray-800/80 border-slate-200/80 dark:border-white/10 hover:border-emerald-500/50 shadow-sm hover:shadow-md'
+                                            : 'bg-white dark:bg-[#060E0B]/90 border-slate-200/70 dark:border-white/10 hover:border-emerald-500/40 shadow-sm hover:shadow-md'
                                         }`}
                                 >
                                     <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all shrink-0
                                         ${item.is_bought
                                             ? 'bg-emerald-600 border-emerald-600'
-                                            : 'bg-white dark:bg-gray-800 border-slate-300 dark:border-gray-600 group-hover:border-emerald-500'
+                                            : 'bg-white dark:bg-white/5 border-slate-300 dark:border-white/20 group-hover:border-emerald-500'
                                         }`}
                                     >
                                         {item.is_bought && (
@@ -124,7 +124,7 @@ export default function GroceryModal({ isOpen, onClose }) {
                 </div>
 
                 {/* Footer */}
-                <div className="p-5 bg-white dark:bg-[#0d2b1f] border-t border-slate-200 dark:border-white/10 shrink-0 flex justify-between items-center">
+                <div className="p-5 bg-white dark:bg-[#0E1B16] border-t border-slate-200 dark:border-white/10 shrink-0 flex justify-between items-center">
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                         {data?.groceries?.filter(g => g.is_bought).length || 0} of {data?.groceries?.length || 0} items bought
                     </p>

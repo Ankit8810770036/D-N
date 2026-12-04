@@ -115,8 +115,15 @@ class DietPlannerController extends Controller
             return response()->json(['message' => 'No foods found matching your dietary preferences.'], 422);
         }
 
-        $plan = DB::transaction(function () use ($user, $date, $target, $macros, $water, $distribution, $foodQuery) {
-            MealPlan::where('user_id', $user->id)->where('date', $date)->delete();
+        // Detect micronutrient deficiencies from the past 7 days (or explicit user focus)
+        $microService = app(\App\Services\MicronutrientService::class);
+        $requestedFocus = $request->input('focus_nutrients');
+        $deficientNutrients = is_array($requestedFocus) && !empty($requestedFocus)
+            ? array_values(array_intersect($requestedFocus, ['protein', 'fiber', 'iron', 'calcium', 'b12']))
+            : $microService->getDeficientNutrients($user);
+
+        $plan = DB::transaction(function () use ($user, $date, $target, $macros, $water, $distribution, $foodQuery, $deficientNutrients, $microService) {
+            MealPlan::where('user_id', $user->id)->whereDate('date', $date)->delete();
 
             $plan = MealPlan::create([
                 'user_id'           => $user->id,
@@ -131,7 +138,7 @@ class DietPlannerController extends Controller
             $allMealItems = [];
             foreach ($distribution as $mealType => $pct) {
                 $mealCalories = $target * $pct;
-                $items = $this->assignFoodsToMeal($plan, clone $foodQuery, $mealType, $mealCalories, $user->id);
+                $items = $this->assignFoodsToMeal($plan, clone $foodQuery, $mealType, $mealCalories, $user->id, $deficientNutrients, $microService);
                 $allMealItems = array_merge($allMealItems, $items);
             }
 
@@ -140,10 +147,14 @@ class DietPlannerController extends Controller
             return $plan;
         });
 
+        $plan->load('mealItems.food', 'mealItems.recipe');
+
         return response()->json([
-            'message'   => 'Meal plan generated successfully',
-            'plan'      => $plan->load('mealItems.food', 'mealItems.recipe'),
-            'summary'   => [
+            'message'        => 'Meal plan generated successfully',
+            'plan'           => $plan,
+            'micronutrients' => $microService->analyzePlanAndWeek($user, $plan),
+            'focused_on'     => $deficientNutrients,
+            'summary'        => [
                 'calories_target'     => $target,
                 'protein_g'           => $macros['protein_g'],
                 'carbs_g'             => $macros['carbs_g'],
@@ -308,7 +319,7 @@ class DietPlannerController extends Controller
             foreach ($weeklyData['days'] as $dayData) {
                 $date = $dayData['date'];
 
-                MealPlan::where('user_id', $user->id)->where('date', $date)->delete();
+                MealPlan::where('user_id', $user->id)->whereDate('date', $date)->delete();
 
                 $plan = MealPlan::create([
                     'user_id'            => $user->id,
@@ -442,15 +453,34 @@ class DietPlannerController extends Controller
         return $query;
     }
 
-    private function assignFoodsToMeal(MealPlan $plan, $foodQuery, string $mealType, float $targetCalories, int $userId): array
+    private function pickFoodForSlot($query, array $deficientNutrients, ?\App\Services\MicronutrientService $microService = null)
+    {
+        if (empty($deficientNutrients) || !$microService) {
+            return $query->inRandomOrder()->first();
+        }
+
+        $candidates = $query->inRandomOrder()->limit(6)->get();
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+
+        return $candidates->sortByDesc(function ($food) use ($deficientNutrients, $microService) {
+            return $microService->scoreFoodForDeficiencies($food, $deficientNutrients) + (mt_rand(0, 100) / 100.0);
+        })->first();
+    }
+
+    private function assignFoodsToMeal(MealPlan $plan, $foodQuery, string $mealType, float $targetCalories, int $userId, array $deficientNutrients = [], ?\App\Services\MicronutrientService $microService = null): array
     {
         $slotQuery = $this->getSlotFoodsQuery($foodQuery, $mealType);
 
         if ($mealType === 'lunch' || $mealType === 'dinner') {
             // Authentic Indian Thali: 1 Indian Grain/Roti/Rice (45%) + 1 Dal/Protein Curry (35%) + 1 Sabzi/Salad (20%)
-            $grain   = (clone $slotQuery)->whereIn('category', ['Grains'])->inRandomOrder()->first();
-            $protein = (clone $slotQuery)->whereIn('category', ['Legumes', 'Poultry', 'Seafood', 'Meat'])->orWhereIn('name', ['Paneer (Raw / Grilled)', 'Paneer Bhurji', 'Palak Paneer', 'Curd (Dahi)', 'Cucumber Raita'])->inRandomOrder()->first();
-            $veggie  = (clone $slotQuery)->whereIn('category', ['Vegetables'])->inRandomOrder()->first();
+            $grain   = $this->pickFoodForSlot((clone $slotQuery)->whereIn('category', ['Grains']), $deficientNutrients, $microService);
+            $protein = $this->pickFoodForSlot((clone $slotQuery)->where(function ($q) {
+                $q->whereIn('category', ['Legumes', 'Poultry', 'Seafood', 'Meat'])
+                  ->orWhereIn('name', ['Paneer (Raw / Grilled)', 'Paneer Bhurji', 'Palak Paneer', 'Curd (Dahi)', 'Cucumber Raita']);
+            }), $deficientNutrients, $microService);
+            $veggie  = $this->pickFoodForSlot((clone $slotQuery)->whereIn('category', ['Vegetables']), $deficientNutrients, $microService);
 
             $rawFoods = collect([
                 ['food' => $grain,   'ratio' => 0.45, 'is_staple' => true],
@@ -467,9 +497,9 @@ class DietPlannerController extends Controller
             }
         } elseif ($mealType === 'breakfast') {
             // Indian Breakfast: 1 Breakfast Main (55%) + 1 Beverage/Dahi (25%) + 1 Fruit (20%)
-            $main    = (clone $slotQuery)->whereIn('category', ['Grains', 'Poultry'])->inRandomOrder()->first();
-            $side    = (clone $slotQuery)->whereIn('category', ['Dairy', 'Beverages'])->inRandomOrder()->first();
-            $fruit   = (clone $slotQuery)->whereIn('category', ['Fruits'])->inRandomOrder()->first();
+            $main    = $this->pickFoodForSlot((clone $slotQuery)->whereIn('category', ['Grains', 'Poultry']), $deficientNutrients, $microService);
+            $side    = $this->pickFoodForSlot((clone $slotQuery)->whereIn('category', ['Dairy', 'Beverages']), $deficientNutrients, $microService);
+            $fruit   = $this->pickFoodForSlot((clone $slotQuery)->whereIn('category', ['Fruits']), $deficientNutrients, $microService);
 
             $rawFoods = collect([
                 ['food' => $main,  'ratio' => 0.55, 'is_staple' => true],
@@ -486,8 +516,8 @@ class DietPlannerController extends Controller
             }
         } else {
             // Indian Snack: 1 Roasted/Sprouted Snack (65%) + 1 Beverage or Fruit (35%)
-            $snack1 = (clone $slotQuery)->whereIn('category', ['Snacks', 'Nuts', 'Seeds'])->inRandomOrder()->first();
-            $snack2 = (clone $slotQuery)->whereIn('category', ['Fruits', 'Beverages', 'Vegetables'])->inRandomOrder()->first();
+            $snack1 = $this->pickFoodForSlot((clone $slotQuery)->whereIn('category', ['Snacks', 'Nuts', 'Seeds']), $deficientNutrients, $microService);
+            $snack2 = $this->pickFoodForSlot((clone $slotQuery)->whereIn('category', ['Fruits', 'Beverages', 'Vegetables']), $deficientNutrients, $microService);
 
             $rawFoods = collect([
                 ['food' => $snack1, 'ratio' => 0.65, 'is_staple' => true],
@@ -603,7 +633,7 @@ class DietPlannerController extends Controller
         }
 
         $plan = MealPlan::where('user_id', $user->id)
-            ->where('date', $date)
+            ->whereDate('date', $date)
             ->with(['mealItems.food', 'mealItems.recipe'])
             ->first();
 
@@ -613,11 +643,13 @@ class DietPlannerController extends Controller
 
         // Group meal items by type
         $grouped = $plan->mealItems->groupBy('meal_type');
+        $microService = app(\App\Services\MicronutrientService::class);
 
         return response()->json([
-            'plan'      => $plan,
-            'meals'     => $grouped,
-            'summary'   => [
+            'plan'           => $plan,
+            'meals'          => $grouped,
+            'micronutrients' => $microService->analyzePlanAndWeek($user, $plan),
+            'summary'        => [
                 'calories_target'     => $plan->total_calories,
                 'protein_g'           => $plan->protein_target,
                 'carbs_g'             => $plan->carbs_target,

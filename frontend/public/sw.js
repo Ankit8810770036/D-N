@@ -1,4 +1,4 @@
-const CACHE_NAME = 'metrivita-v1';
+const CACHE_NAME = 'metrivita-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

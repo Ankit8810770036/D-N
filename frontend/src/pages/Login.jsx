@@ -36,7 +36,7 @@ export default function Login() {
     }
 
     return (
-        <div className="min-h-[100dvh] lg:h-[100dvh] w-full relative flex flex-col items-center justify-center font-outfit bg-cover bg-center bg-slate-50 dark:bg-[#081c15] overflow-y-auto lg:overflow-hidden pt-18 sm:pt-20 pb-8 px-4 sm:px-6 lg:px-8 transition-colors duration-300" style={{ backgroundImage: "url('https://images.unsplash.com/photo-1498837167922-41c3735b2385?auto=format&fit=crop&q=80')" }}>
+        <div className="min-h-[100dvh] lg:h-[100dvh] w-full relative flex flex-col items-center justify-center font-outfit bg-cover bg-center bg-slate-50 dark:bg-[#060E0B] overflow-y-auto lg:overflow-hidden pt-18 sm:pt-20 pb-8 px-4 sm:px-6 lg:px-8 transition-colors duration-300" style={{ backgroundImage: "url('https://images.unsplash.com/photo-1498837167922-41c3735b2385?auto=format&fit=crop&q=80')" }}>
             {/* Top Auth Navbar */}
             <AuthNavbar />
 
@@ -58,7 +58,7 @@ export default function Login() {
                         <span className="text-emerald-500 dark:text-green-400 text-base">✨</span>
                         <span className="text-xs font-black uppercase tracking-widest text-slate-800 dark:text-white/90">AI Powered Nutrition</span>
                     </div>
-                    <h2 className="text-5xl xl:text-6xl 2xl:text-7xl font-black mb-5 leading-[1.1] tracking-tight">Your health journey,<br/><span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600 dark:from-green-400 dark:to-emerald-500">beautifully planned.</span></h2>
+                    <h2 className="text-5xl xl:text-6xl 2xl:text-7xl font-black mb-5 leading-[1.1] tracking-tight">Your health journey,<br/><span className="text-transparent bg-clip-text bg-emerald-700 dark:from-green-400 dark:to-emerald-500">beautifully planned.</span></h2>
                     <p className="text-base xl:text-lg text-slate-600 dark:text-white/70 font-medium max-w-lg leading-relaxed">Join thousands of users who have transformed their lifestyle with precision nutrition and intelligent habit tracking.</p>
                 </div>
 
@@ -123,7 +123,7 @@ export default function Login() {
                                     </button>
                                 </div>
                             </div>
-                            <button type="submit" disabled={loading} className="w-full py-3.5 sm:py-4 mt-2 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black rounded-2xl hover:scale-[1.01] active:scale-[0.98] transition-all shadow-xl shadow-emerald-700/25 uppercase tracking-wider text-xs sm:text-sm flex justify-center items-center h-12 sm:h-14">
+                            <button type="submit" disabled={loading} className="w-full py-3.5 sm:py-4 mt-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl hover:scale-[1.01] active:scale-[0.98] transition-all shadow-xl shadow-emerald-700/25 uppercase tracking-wider text-xs sm:text-sm flex justify-center items-center h-12 sm:h-14">
                                 {loading ? (
                                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                                 ) : 'Access Dashboard →'}

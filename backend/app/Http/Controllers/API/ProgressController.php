@@ -200,6 +200,7 @@ class ProgressController extends Controller
             'has_weight_logs'      => $weights->count() > 0,                        // so frontend knows if it's a profile fallback
             'profile_weight'       => $profileWeight,
             'recalibration_prompt' => $recalibrationPrompt,
+            'goal_forecast'        => $this->buildGoalForecast($user, $weightLatest),
         ];
 
         return response()->json([
@@ -207,5 +208,129 @@ class ProgressController extends Controller
             'summary' => $summary,
             'period'  => "{$days} days",
         ]);
+    }
+
+    /**
+     * Calculate a realistic predictive goal date using the user's last 14 days of weight logs & calorie adherence.
+     */
+    private function buildGoalForecast($user, ?float $currentWeight): ?array
+    {
+        $profile = $user->profile;
+        if (!$profile || !$currentWeight) {
+            return null;
+        }
+
+        $goal = strtolower((string) ($profile->goal ?? 'maintain'));
+        $idealWeight = $profile->ideal_weight_kg ? (float) $profile->ideal_weight_kg : null;
+
+        $targetWeight = match ($goal) {
+            'lose' => $idealWeight && $idealWeight < $currentWeight
+                ? round($idealWeight, 1)
+                : round(max(42.0, $currentWeight - 4.0), 1),
+            'gain' => $idealWeight && $idealWeight > $currentWeight
+                ? round($idealWeight, 1)
+                : round($currentWeight + 4.0, 1),
+            default => round($currentWeight, 1),
+        };
+
+        $recentLogs = ProgressLog::where('user_id', $user->id)
+            ->where('date', '>=', Carbon::today()->subDays(13)->toDateString())
+            ->orderBy('date', 'asc')
+            ->get(['date', 'weight', 'calories_consumed']);
+
+        // Compute calorie adherence (% of logged days within ±15% of daily calorie target)
+        $adherencePct = null;
+        $calTarget = (float) ($profile->calories_target ?? 0);
+        $calLogs = $recentLogs->whereNotNull('calories_consumed')->where('calories_consumed', '>', 0);
+        if ($calTarget > 0 && $calLogs->isNotEmpty()) {
+            $onTrack = $calLogs->filter(fn ($l) => abs((float) $l->calories_consumed - $calTarget) <= ($calTarget * 0.15))->count();
+            $adherencePct = (int) round(($onTrack / $calLogs->count()) * 100);
+        }
+
+        if ($goal === 'maintain') {
+            return [
+                'status'         => 'maintain',
+                'target_weight'  => $targetWeight,
+                'current_weight' => round($currentWeight, 1),
+                'weekly_rate_kg' => 0.0,
+                'estimated_date' => null,
+                'days_remaining' => 0,
+                'adherence_pct'  => $adherencePct,
+                'headline'       => "Maintaining steady around {$currentWeight} kg",
+                'subtext'        => $adherencePct !== null
+                    ? "14-day calorie adherence is {$adherencePct}%. Keep logging to stay balanced."
+                    : "Log your daily calories and weight to track maintenance consistency.",
+            ];
+        }
+
+        if (($goal === 'lose' && $currentWeight <= $targetWeight) || ($goal === 'gain' && $currentWeight >= $targetWeight)) {
+            return [
+                'status'         => 'reached',
+                'target_weight'  => $targetWeight,
+                'current_weight' => round($currentWeight, 1),
+                'weekly_rate_kg' => 0.0,
+                'estimated_date' => Carbon::today()->format('M j, Y'),
+                'days_remaining' => 0,
+                'adherence_pct'  => $adherencePct,
+                'headline'       => "You've reached your {$targetWeight} kg milestone!",
+                'subtext'        => "Update your goal in Profile whenever you're ready for your next target.",
+            ];
+        }
+
+        $weightLogs = $recentLogs->whereNotNull('weight')->values();
+        if ($weightLogs->count() < 2) {
+            return [
+                'status'         => 'needs_logs',
+                'target_weight'  => $targetWeight,
+                'current_weight' => round($currentWeight, 1),
+                'weekly_rate_kg' => null,
+                'estimated_date' => null,
+                'days_remaining' => null,
+                'adherence_pct'  => $adherencePct,
+                'headline'       => "Target: {$targetWeight} kg — log 2+ weigh-ins to unlock your forecast",
+                'subtext'        => "We use your last 14 days of weight trend and calorie adherence to predict your goal date.",
+            ];
+        }
+
+        $first = $weightLogs->first();
+        $last = $weightLogs->last();
+        $daysSpan = max(1, Carbon::parse($first->date)->diffInDays(Carbon::parse($last->date)));
+        $deltaKg = (float) $last->weight - (float) $first->weight;
+        $kgPerDay = $deltaKg / $daysSpan;
+        $weeklyRate = round($kgPerDay * 7, 2);
+
+        $movingTowardGoal = ($goal === 'lose' && $kgPerDay < -0.015) || ($goal === 'gain' && $kgPerDay > 0.015);
+        if (!$movingTowardGoal) {
+            return [
+                'status'         => 'off_pace',
+                'target_weight'  => $targetWeight,
+                'current_weight' => round($currentWeight, 1),
+                'weekly_rate_kg' => $weeklyRate,
+                'estimated_date' => null,
+                'days_remaining' => null,
+                'adherence_pct'  => $adherencePct,
+                'headline'       => "Weight has been steady over the last {$daysSpan} days",
+                'subtext'        => $adherencePct !== null
+                    ? "14-day calorie adherence: {$adherencePct}%. Stay consistent with your meal plan to build momentum toward {$targetWeight} kg."
+                    : "Stay consistent with your daily calorie target to build momentum toward {$targetWeight} kg.",
+            ];
+        }
+
+        $remainingKg = abs($targetWeight - $currentWeight);
+        $daysRemaining = (int) min(365, max(1, ceil($remainingKg / abs($kgPerDay))));
+        $estimatedDate = Carbon::today()->addDays($daysRemaining)->format('M j, Y');
+
+        return [
+            'status'         => 'forecast_ready',
+            'target_weight'  => $targetWeight,
+            'current_weight' => round($currentWeight, 1),
+            'weekly_rate_kg' => $weeklyRate,
+            'estimated_date' => $estimatedDate,
+            'days_remaining' => $daysRemaining,
+            'adherence_pct'  => $adherencePct,
+            'headline'       => "At your current pace, you'll hit {$targetWeight} kg around {$estimatedDate}",
+            'subtext'        => "Pace: " . ($weeklyRate > 0 ? '+' : '') . "{$weeklyRate} kg/week · ~{$daysRemaining} days remaining"
+                . ($adherencePct !== null ? " · {$adherencePct}% calorie adherence" : ''),
+        ];
     }
 }

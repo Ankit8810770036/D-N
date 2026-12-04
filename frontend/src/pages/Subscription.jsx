@@ -52,7 +52,7 @@ function CancelModal({ onConfirm, onClose, isLoading }) {
     useBodyScrollLock(true);
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overscroll-contain" style={{ backdropFilter: 'blur(12px)', backgroundColor: 'rgba(0,0,0,0.6)' }}>
-            <div className="bg-white dark:bg-gray-800 border border-transparent dark:border-gray-700 rounded-3xl shadow-2xl max-w-md w-full p-8 animate-scaleIn overflow-y-auto max-h-[90vh]">
+            <div className="bg-white dark:bg-[#0E1B16] border border-transparent dark:border-white/15 rounded-3xl shadow-2xl max-w-md w-full p-8 animate-scaleIn overflow-y-auto max-h-[90vh]">
                 <div className="flex flex-col items-center text-center">
                     <div className="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
                         <AlertTriangle className="w-8 h-8 text-red-500 dark:text-red-400" />
@@ -108,7 +108,7 @@ function PaymentModal({ user, tokenBalance = 0, onPay, onRedeemFree, onRedeemDis
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overscroll-contain" style={{ backdropFilter: 'blur(12px)', backgroundColor: 'rgba(0,0,0,0.7)' }}>
-            <div className="bg-white dark:bg-gray-800 border border-transparent dark:border-gray-700 rounded-3xl shadow-2xl max-w-md w-full overflow-y-auto max-h-[90vh] animate-scaleIn">
+            <div className="bg-white dark:bg-[#0E1B16] border border-transparent dark:border-white/15 rounded-3xl shadow-2xl max-w-md w-full overflow-y-auto max-h-[90vh] animate-scaleIn">
                 {/* Header */}
                 <div className="bg-gradient-to-br from-amber-500 to-orange-600 p-6 text-white text-center">
                     <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-3">
@@ -270,7 +270,7 @@ function FaqItem({ q, a }) {
     const [open, setOpen] = useState(false);
     return (
         <div
-            className={`rounded-2xl border transition-all duration-200 overflow-hidden ${open ? 'border-amber-300 bg-amber-50 dark:border-amber-500/50 dark:bg-amber-500/10' : 'border-gray-100 bg-white dark:border-gray-700/50 dark:bg-gray-800/60'}`}
+            className={`rounded-2xl border transition-all duration-200 overflow-hidden ${open ? 'border-amber-300 bg-amber-50 dark:border-amber-500/50 dark:bg-amber-500/10' : 'border-gray-100 bg-white dark:border-white/10 dark:bg-[#060E0B]/90'}`}
         >
             <button
                 onClick={() => setOpen(!open)}
@@ -433,6 +433,7 @@ const Subscription = () => {
             toast.success(data.message, { duration: 2000 });
             await refreshUser();
             queryClient.invalidateQueries({ queryKey: ['tokens'] });
+            queryClient.invalidateQueries({ queryKey: ['userTokens'] });
             setShowPayModal(false);
         } catch (err) {
             toast.error(getErrorMessage(err, 'Redemption failed.'));
@@ -448,6 +449,7 @@ const Subscription = () => {
             const { data: redeemData } = await api.post('/tokens/redeem', { type: 'discount', coins });
             toast.success(`🪙 ${coins} coins applied! Opening payment…`);
             queryClient.invalidateQueries({ queryKey: ['tokens'] });
+            queryClient.invalidateQueries({ queryKey: ['userTokens'] });
 
             // Step 2: Load Razorpay SDK
             const sdkLoaded = await loadRazorpayScript();
@@ -574,7 +576,7 @@ const Subscription = () => {
                     <div className="grid md:grid-cols-2 gap-6 lg:gap-8 items-start mb-20">
 
                         {/* Basic Plan */}
-                        <div className={`relative rounded-[2rem] border p-8 transition-all duration-300 ${isPremium ? 'border-slate-200 bg-white/60 dark:border-gray-700 dark:bg-gray-800/50 opacity-75' : 'border-slate-200/90 bg-white hover:border-emerald-300 hover:shadow-xl dark:border-gray-700 dark:bg-gray-800/80 dark:hover:border-gray-600 shadow-sm'}`}>
+                        <div className={`relative rounded-[2rem] border p-8 transition-all duration-300 ${isPremium ? 'border-slate-200 bg-white/60 dark:border-white/10 dark:bg-[#0E1B16]/60 opacity-75' : 'border-slate-200/90 bg-white hover:border-emerald-300 hover:shadow-xl dark:border-white/15 dark:bg-[#0E1B16] dark:hover:border-white/25 shadow-sm'}`}>
                             <div className="flex items-center justify-between mb-6">
                                 <div>
                                     <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Basic</h2>
@@ -668,13 +670,13 @@ const Subscription = () => {
                     {/* ── Trust Badges ── */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-20">
                         {[
-                            { icon: <Shield className="w-6 h-6 text-sky-500" />,   label: 'Secure Payment',    sub: 'PCI-DSS Certified' },
-                            { icon: <Lock className="w-6 h-6 text-emerald-500" />,  label: 'Data Encrypted',    sub: '256-bit SSL' },
-                            { icon: <Zap className="w-6 h-6 text-amber-500" />,     label: 'Instant Activation',sub: 'Access in seconds' },
-                            { icon: <Star className="w-6 h-6 text-rose-500 fill-rose-500" />, label: '4.9★ Rated', sub: '10k+ happy users' },
+                            { icon: <Shield className="w-5 h-5 text-emerald-500" />, label: 'Secure Payment',    sub: 'PCI-DSS Certified' },
+                            { icon: <Lock className="w-5 h-5 text-emerald-500" />,   label: 'Data Encrypted',    sub: '256-bit SSL' },
+                            { icon: <Zap className="w-5 h-5 text-amber-500" />,      label: 'Instant Activation',sub: 'Access in seconds' },
+                            { icon: <Star className="w-5 h-5 text-amber-500 fill-amber-500" />, label: '4.9 Rated', sub: '10k+ happy users' },
                         ].map((b, i) => (
-                            <div key={i} className="flex flex-col items-center text-center p-5 rounded-2xl bg-white border border-slate-200/80 dark:bg-gray-800/60 dark:border-gray-700/50 shadow-sm">
-                                <div className="mb-3">{b.icon}</div>
+                            <div key={i} className="flex flex-col items-center text-center p-5 rounded-xl bg-white border border-slate-200/80 dark:bg-[#060E0B]/90 dark:border-white/10 shadow-sm">
+                                <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-3">{b.icon}</div>
                                 <p className="text-slate-900 dark:text-white font-bold text-sm">{b.label}</p>
                                 <p className="text-slate-500 text-xs mt-0.5 font-medium">{b.sub}</p>
                             </div>

@@ -2,9 +2,10 @@ import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { prefetchRoute } from '../utils/prefetch'
-import { Menu, Crown, Shield, UserCircle, User, LogOut, ChevronDown, Sparkles, MessageSquare } from 'lucide-react'
+import api from '../services/api'
+import { Menu, Crown, Shield, UserCircle, User, LogOut, ChevronDown, Sparkles, MessageSquare, Sun, Moon, Flame } from 'lucide-react'
 import toast from 'react-hot-toast'
 import FeedbackModal from './FeedbackModal'
 import UserAvatar from './UserAvatar'
@@ -16,6 +17,22 @@ export default function Navbar({ onMenuClick }) {
     const [dropdownOpen, setDropdownOpen] = useState(false)
     const dropdownRef = useRef(null)
     const navigate = useNavigate()
+
+    const { data: summaryData } = useQuery({
+        queryKey: ['summary', user?.id],
+        queryFn: () => api.get('/report/summary').then((r) => r.data).catch(() => null),
+        enabled: Boolean(user?.id),
+        staleTime: 60 * 1000,
+    })
+
+    const now = new Date()
+    const todayDateLabel = now.toLocaleDateString('en-GB', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+    })
+    const stats = summaryData?.stats || summaryData || {}
+    const streak = Number(stats.current_streak ?? stats.streak ?? user?.current_streak ?? user?.streak ?? 0)
 
     const handlePrefetch = (to) => {
         prefetchRoute(to, queryClient, user)
@@ -39,30 +56,45 @@ export default function Navbar({ onMenuClick }) {
     }
 
     return (
-        <header className="fixed top-0 left-0 lg:left-64 right-0 h-[76px] bg-white dark:bg-[#081c15] border-b border-slate-200/80 dark:border-white/10 z-20 flex items-center justify-between px-4 sm:px-6 transition-all duration-300 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+        <header className="fixed top-0 left-0 lg:left-64 right-0 h-[76px] bg-[#F4F9F6]/95 dark:bg-[#060E0B]/95 backdrop-blur-md border-b border-[#DCE8E1] dark:border-transparent z-20 flex items-center justify-between px-4 sm:px-6 lg:px-8 transition-all duration-300">
             <div className="flex items-center gap-3 min-w-0">
                 {/* Hamburger Menu Toggle */}
                 <button 
                     onClick={onMenuClick}
-                    className="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 dark:hover:bg-white/10 text-slate-700 dark:text-gray-200 lg:hidden transition-all shadow-sm flex-shrink-0 hover:scale-105 active:scale-95"
+                    className="p-2.5 rounded-xl bg-white hover:bg-[#EEF5F1] dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] text-[#0B1F17] dark:text-[#ECF7F1] lg:hidden transition-all flex-shrink-0"
                     title="Open Menu"
                 >
-                    <Menu className="w-5 h-5 sm:w-5 sm:h-5" />
+                    <Menu className="w-5 h-5" />
                 </button>
                 
-                <h1 className="text-sm sm:text-lg font-bold text-slate-900 dark:text-white truncate pl-1">
-                    Good {getGreeting()}, <span className="text-emerald-600 dark:text-green-400 font-extrabold">{user?.name?.split(' ')[0] || 'Guest'}</span> 👋
-                </h1>
+                <div className="min-w-0">
+                    <h1 className="text-lg sm:text-2xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] truncate leading-tight">
+                        Good {getGreeting().toLowerCase()}, <span className="text-[#047857] dark:text-[#34D399]">{user?.name?.split(' ')[0] || 'Guest'}</span>
+                    </h1>
+                    <p className="text-xs font-medium text-[#647D71] dark:text-[#678578] truncate leading-tight mt-0.5">
+                        {todayDateLabel}
+                    </p>
+                </div>
             </div>
             
             <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+                {/* Streak Pill */}
+                {user && (
+                    <div className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FEF3C7] border border-[#B45309]/25 text-[#B45309] dark:bg-[#32280E] dark:border-[#FBBF24]/30 dark:text-[#FBBF24] text-xs font-semibold tabular-nums shrink-0">
+                        <Flame className="w-3.5 h-3.5 shrink-0" />
+                        <span>{streak}-day streak</span>
+                    </div>
+                )}
+
                 {/* Theme Toggle */}
-                <button 
+                <button
+                    type="button"
                     onClick={toggleTheme}
-                    className="p-2.5 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-600 dark:text-gray-300 transition-colors text-sm sm:text-base border border-transparent hover:border-slate-200 dark:hover:border-white/10"
-                    title="Toggle Theme"
+                    aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                    className="w-10 h-10 rounded-xl bg-white hover:bg-[#EEF5F1] dark:bg-[#0E1B16] dark:hover:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] text-[#4B6358] dark:text-[#93AFA2] dark:hover:text-[#ECF7F1] flex items-center justify-center transition-colors shrink-0"
+                    title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
                 >
-                    {isDarkMode ? '☀️' : '🌙'}
+                    {isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                 </button>
 
                 {/* User Profile Menu / Button */}
@@ -70,24 +102,24 @@ export default function Navbar({ onMenuClick }) {
                     <div className="relative" ref={dropdownRef}>
                         <button
                             onClick={() => setDropdownOpen(!dropdownOpen)}
-                            className="flex items-center gap-2 p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 transition-all shadow-sm group"
+                            className="h-10 flex items-center gap-2.5 px-2.5 sm:px-3 rounded-xl bg-white hover:bg-[#EEF5F1] dark:bg-[#0E1B16] dark:hover:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] transition-all group"
                             title="User Profile & Settings"
                         >
                             <UserAvatar user={user} size="sm" />
                             <div className="hidden sm:flex flex-col text-left">
-                                <span className="text-xs font-bold text-slate-800 dark:text-gray-200 group-hover:text-emerald-700 dark:group-hover:text-green-400 transition-colors">
-                                    {user.name?.split(' ')[0]}
+                                <span className="text-xs font-semibold text-[#0B1F17] dark:text-[#ECF7F1] group-hover:text-[#047857] dark:group-hover:text-[#34D399] transition-colors leading-tight">
+                                    {user.name}
                                 </span>
-                                <span className="text-[10px] text-slate-400 capitalize -mt-0.5">
-                                    {user.role}
+                                <span className="text-[10px] text-[#647D71] dark:text-[#678578] leading-tight">
+                                    My profile
                                 </span>
                             </div>
-                            <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} />
+                            <ChevronDown className={`w-3.5 h-3.5 text-[#647D71] dark:text-[#678578] transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} />
                         </button>
 
                         {/* Dropdown Menu */}
                         {dropdownOpen && (
-                            <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-[#0d2b1f] border border-slate-200/90 dark:border-white/10 rounded-2xl shadow-xl shadow-slate-900/10 py-2 z-50 animate-scaleIn font-outfit">
+                            <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-[#0E1B16] border border-slate-200/90 dark:border-white/10 rounded-2xl shadow-xl shadow-slate-900/10 py-2 z-50 animate-scaleIn font-outfit">
                                 <div className="px-4 py-3 border-b border-slate-100 dark:border-white/10 flex items-center gap-3">
                                     <UserAvatar user={user} size="md" />
                                     <div className="flex-1 min-w-0">
@@ -163,7 +195,7 @@ export default function Navbar({ onMenuClick }) {
                 ) : (
                     <button
                         onClick={() => navigate('/login')}
-                        className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-700/20 transition-all hover:scale-105 active:scale-95"
+                        className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-700/20 transition-all hover:scale-105 active:scale-95"
                     >
                         <UserCircle className="w-4 h-4" />
                         <span>Sign In</span>

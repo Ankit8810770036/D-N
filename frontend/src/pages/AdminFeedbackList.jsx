@@ -11,7 +11,7 @@ const CATEGORY_MAP = {
     feature: { label: 'Feature Request', icon: '💡', badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900' },
     accuracy: { label: 'Meal Accuracy', icon: '🥗', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900' },
     ui: { label: 'Mobile / UI Issue', icon: '📱', badge: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900' },
-    general: { label: 'General', icon: '💬', badge: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-900' },
+    general: { label: 'General', icon: '💬', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30' },
 }
 
 export default function AdminFeedbackList() {

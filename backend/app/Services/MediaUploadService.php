@@ -75,7 +75,7 @@ class MediaUploadService
      */
     protected function resolveDriver(): string
     {
-        $configured = strtolower(config('services.media.driver', env('MEDIA_STORAGE_DRIVER', 'auto')));
+        $configured = strtolower((string) config('services.media.driver', 'auto'));
 
         if ($configured === 'cloudinary' || ($configured === 'auto' && $this->hasCloudinaryConfig())) {
             return 'cloudinary';
@@ -93,10 +93,12 @@ class MediaUploadService
      */
     protected function hasCloudinaryConfig(): bool
     {
-        if (env('CLOUDINARY_URL')) {
+        if (config('services.cloudinary.url')) {
             return true;
         }
-        return !empty(env('CLOUDINARY_CLOUD_NAME')) && !empty(env('CLOUDINARY_API_KEY')) && !empty(env('CLOUDINARY_API_SECRET'));
+        return !empty(config('services.cloudinary.cloud_name'))
+            && !empty(config('services.cloudinary.api_key'))
+            && !empty(config('services.cloudinary.api_secret'));
     }
 
     /**
@@ -104,7 +106,9 @@ class MediaUploadService
      */
     protected function hasImageKitConfig(): bool
     {
-        return !empty(env('IMAGEKIT_PUBLIC_KEY')) && !empty(env('IMAGEKIT_PRIVATE_KEY')) && !empty(env('IMAGEKIT_URL_ENDPOINT'));
+        return !empty(config('services.imagekit.public_key'))
+            && !empty(config('services.imagekit.private_key'))
+            && !empty(config('services.imagekit.url_endpoint'));
     }
 
     /**
@@ -173,8 +177,8 @@ class MediaUploadService
     protected function uploadToImageKit(UploadedFile $file, $userId): ?array
     {
         try {
-            $privateKey  = env('IMAGEKIT_PRIVATE_KEY');
-            $urlEndpoint = rtrim(env('IMAGEKIT_URL_ENDPOINT', ''), '/');
+            $privateKey  = config('services.imagekit.private_key');
+            $urlEndpoint = rtrim((string) config('services.imagekit.url_endpoint', ''), '/');
             $fileName    = 'avatar_user_' . $userId . '_' . time() . '.' . $file->getClientOriginalExtension();
 
             $response = Http::timeout(25)
@@ -272,7 +276,7 @@ class MediaUploadService
      */
     protected function getCloudinaryCredentials(): ?array
     {
-        $cloudinaryUrl = env('CLOUDINARY_URL');
+        $cloudinaryUrl = config('services.cloudinary.url');
         if ($cloudinaryUrl) {
             $parsed = parse_url($cloudinaryUrl);
             if (!empty($parsed['host']) && !empty($parsed['user']) && !empty($parsed['pass'])) {
@@ -284,9 +288,9 @@ class MediaUploadService
             }
         }
 
-        $cloudName = env('CLOUDINARY_CLOUD_NAME');
-        $apiKey    = env('CLOUDINARY_API_KEY');
-        $apiSecret = env('CLOUDINARY_API_SECRET');
+        $cloudName = config('services.cloudinary.cloud_name');
+        $apiKey    = config('services.cloudinary.api_key');
+        $apiSecret = config('services.cloudinary.api_secret');
 
         if ($cloudName && $apiKey && $apiSecret) {
             return [

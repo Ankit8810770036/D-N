@@ -3,15 +3,13 @@ import { useLocation, Link } from 'react-router-dom'
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { useQuery } from '@tanstack/react-query'
-import { RadialBarChart, RadialBar, PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
 import OnboardingWizard from '../components/OnboardingWizard'
 import BadgeSection from '../components/BadgeSection'
 import CelebrationOverlay from '../components/CelebrationOverlay'
 import { DailyChallengesCard } from '../components/TokenWallet'
 import TodayMealSection from '../components/TodayMealSection'
-import { MessageSquarePlus } from 'lucide-react'
-
-const COLORS = ['#059669', '#10b981', '#f59e0b']
+import { Flame, Calendar, CheckCircle2, Dumbbell } from 'lucide-react'
 
 export default function Dashboard() {
     const { user } = useAuth()
@@ -144,7 +142,7 @@ export default function Dashboard() {
         if (badges.length > 0 && seenBadgesKey) {
             try {
                 const seenBadges = JSON.parse(localStorage.getItem(seenBadgesKey) || '[]')
-                const newBadges = badges.filter(b => !seenBadges.includes(b.id))
+                const newBadges = badges.filter(b => !b.celebrated_at && !seenBadges.includes(b.id))
                 if (newBadges.length > 0) {
                     setCelebratingBadges(newBadges)
                 }
@@ -153,12 +151,16 @@ export default function Dashboard() {
     }, [badges, seenBadgesKey])
 
     const handleCelebrationComplete = () => {
-        if (seenBadgesKey) {
+        const badgeIds = celebratingBadges.map(b => b.id).filter(Boolean)
+        if (seenBadgesKey && badgeIds.length > 0) {
             try {
                 const seenBadges = JSON.parse(localStorage.getItem(seenBadgesKey) || '[]')
-                const updatedSeen = [...new Set([...seenBadges, ...celebratingBadges.map(b => b.id)])]
+                const updatedSeen = [...new Set([...seenBadges, ...badgeIds])]
                 localStorage.setItem(seenBadgesKey, JSON.stringify(updatedSeen))
             } catch (_) {}
+        }
+        if (badgeIds.length > 0) {
+            api.post('/badges/seen', { badge_ids: badgeIds }).catch(() => {})
         }
         setCelebratingBadges([])
     }
@@ -196,25 +198,42 @@ export default function Dashboard() {
         </div>
     )
 
-    const macroData = metrics?.macros ? [
-        { name: 'Protein', value: Math.round(metrics.macros.protein_g), color: '#059669' },
-        { name: 'Carbs', value: Math.round(metrics.macros.carbs_g), color: '#10b981' },
-        { name: 'Fat', value: Math.round(metrics.macros.fat_g), color: '#f59e0b' },
+    const macroRaw = metrics?.macros ? [
+        { name: 'Protein', value: Math.round(metrics.macros.protein_g), calPerG: 4, color: 'var(--macro-protein)' },
+        { name: 'Carbs', value: Math.round(metrics.macros.carbs_g), calPerG: 4, color: 'var(--macro-carbs)' },
+        { name: 'Fat', value: Math.round(metrics.macros.fat_g), calPerG: 9, color: 'var(--macro-fat)' },
     ] : (profile?.calories_target ? [
-        { name: 'Protein', value: Math.round((profile.calories_target * 0.3) / 4), color: '#059669' },
-        { name: 'Carbs', value: Math.round((profile.calories_target * 0.45) / 4), color: '#10b981' },
-        { name: 'Fat', value: Math.round((profile.calories_target * 0.25) / 9), color: '#f59e0b' },
+        { name: 'Protein', value: Math.round((profile.calories_target * 0.3) / 4), calPerG: 4, color: 'var(--macro-protein)' },
+        { name: 'Carbs', value: Math.round((profile.calories_target * 0.45) / 4), calPerG: 4, color: 'var(--macro-carbs)' },
+        { name: 'Fat', value: Math.round((profile.calories_target * 0.25) / 9), calPerG: 9, color: 'var(--macro-fat)' },
     ] : [])
 
+    const totalMacroCal = macroRaw.reduce((sum, m) => sum + (m.value * m.calPerG), 0) || 1
+    const macroData = macroRaw.map(m => ({
+        ...m,
+        pct: Math.round(((m.value * m.calPerG) / totalMacroCal) * 100),
+    }))
+
     const getBMIClass = (bmi) => {
-        if (!bmi) return { label: 'Unknown', class: 'badge-blue' }
-        if (bmi < 18.5) return { label: 'Underweight', class: 'badge-blue' }
-        if (bmi < 25) return { label: 'Normal ✅', class: 'badge-green' }
-        if (bmi < 30) return { label: 'Overweight', class: 'badge-gold' }
-        return { label: 'Obese', class: 'badge-red' }
+        if (!bmi) return { label: 'Pending', pillClass: 'bg-[#EEF5F1] text-[#647D71] border-[#DCE8E1] dark:bg-[#14271F] dark:text-[#678578] dark:border-[#1B332A]' }
+        if (bmi < 18.5) return { label: 'Underweight', pillClass: 'bg-blue-50 text-[#2563EB] border-[#2563EB]/25 dark:bg-[#10263b] dark:text-[#60A5FA] dark:border-[#60A5FA]/30' }
+        if (bmi < 25) return { label: 'Normal', pillClass: 'bg-[#DDF5E8] text-[#047857] border-[#047857]/25 dark:bg-[#11382B] dark:text-[#34D399] dark:border-[#34D399]/30' }
+        if (bmi < 30) return { label: 'Overweight', pillClass: 'bg-[#FEF3C7] text-[#B45309] border-[#B45309]/25 dark:bg-[#32280E] dark:text-[#FBBF24] dark:border-[#FBBF24]/30' }
+        return { label: 'Obese', pillClass: 'bg-rose-50 text-[#DC2626] border-[#DC2626]/25 dark:bg-[#2c1215] dark:text-[#F87171] dark:border-[#F87171]/30' }
     }
 
-    const bmiInfo = getBMIClass(profile?.bmi)
+    const bmiValue = profile?.bmi ? Number(profile.bmi) : null
+    const bmiInfo = getBMIClass(bmiValue)
+    const bmiMarkerPct = bmiValue ? Math.min(96, Math.max(4, ((bmiValue - 15) / 20) * 100)) : 0
+
+    const targetCal = profile?.calories_target ? Math.round(profile.calories_target) : 0
+    const consumedCal = Math.round(metrics?.calories_consumed || 0)
+    const remainingCal = targetCal ? Math.max(0, targetCal - consumedCal) : 0
+    const caloriePct = targetCal ? Math.min(100, Math.round((consumedCal / targetCal) * 100)) : 0
+
+    const ringRadius = 58
+    const ringCircumference = 2 * Math.PI * ringRadius
+    const ringOffset = ringCircumference * (1 - caloriePct / 100)
 
     // Synchronized streak calculation matching Profile and Reports
     const currentStreakValue = Number(
@@ -237,72 +256,205 @@ export default function Dashboard() {
         )
     );
 
+    const weekDays = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+    const todayMonIdx = (new Date().getDay() + 6) % 7
+    const activeStreakDays = Math.min(currentStreakValue, todayMonIdx + 1)
+
     return (
-        <div className="space-y-6 w-full min-w-0">
-            {/* Page Header */}
-            <div className="page-header w-full">
-                <h1 className="page-title">Your Health Dashboard</h1>
-                <p className="page-subtitle">Track your nutrition and wellness journey at a glance</p>
-            </div>
-
-            {/* Metrics Row */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 w-full">
-                {/* 1. Day Streak */}
-                <div className="metric-card w-full flex flex-col items-center justify-center text-center p-4 sm:p-5 min-h-[124px]">
-                    <div className="metric-val text-amber-500 font-bold flex items-center justify-center gap-1.5">
-                        <span>🔥</span>
-                        <span>{currentStreakValue}</span>
+        <div className="space-y-4 w-full min-w-0">
+            {/* Landing Viewport Hero: 4 Main Containers */}
+            <div className="flex flex-col gap-4 lg:min-h-[calc(100vh-136px)]">
+                {/* Top Row: Today's Calories (8 cols) + BMI & Day Streak (4 cols) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 w-full lg:min-h-[250px]">
+                    {/* Today's Calories Card */}
+                    <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] p-5 sm:p-7 flex flex-col sm:flex-row items-center gap-6 lg:gap-8">
+                        {/* Circular Progress Ring */}
+                        <div className="relative w-36 h-36 sm:w-44 sm:h-44 shrink-0 flex items-center justify-center">
+                        <svg className="w-full h-full -rotate-90" viewBox="0 0 140 140">
+                            <circle
+                                cx="70"
+                                cy="70"
+                                r={ringRadius}
+                                fill="none"
+                                stroke="var(--surface-raised)"
+                                strokeWidth="12"
+                            />
+                            <circle
+                                cx="70"
+                                cy="70"
+                                r={ringRadius}
+                                fill="none"
+                                stroke="var(--brand-primary)"
+                                strokeWidth="12"
+                                strokeLinecap="round"
+                                strokeDasharray={ringCircumference}
+                                strokeDashoffset={ringOffset}
+                                className="transition-all duration-500"
+                            />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                            <span className="text-3xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums leading-none">
+                                {consumedCal.toLocaleString()}
+                            </span>
+                            <span className="text-[11px] text-[#647D71] dark:text-[#678578] mt-1.5">
+                                kcal eaten
+                            </span>
+                        </div>
                     </div>
-                    <div className="metric-lbl">Day Streak</div>
-                    <span className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800/40 mt-1 inline-flex items-center gap-1">
-                        👑 Best: {longestStreakValue}d
-                    </span>
-                </div>
 
-                {/* 2. BMI */}
-                <div className="metric-card w-full flex flex-col items-center justify-center text-center p-4 sm:p-5 min-h-[124px]">
-                    <div className="metric-val">{profile?.bmi ?? '—'}</div>
-                    <div className="metric-lbl">BMI</div>
-                    {profile?.bmi ? (
-                        <span className={`badge ${bmiInfo.class} mt-1 text-[11px] font-semibold py-0.5 px-2`}>
-                            {bmiInfo.label}
-                        </span>
-                    ) : (
-                        <span className="text-xs text-slate-400 font-medium mt-1">Pending</span>
-                    )}
-                </div>
+                    {/* Right Stats & Progress Bar */}
+                    <div className="flex-1 w-full space-y-4 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-base font-bold text-[#0B1F17] dark:text-[#ECF7F1]">
+                                Today&apos;s calories
+                            </h2>
+                            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#DDF5E8] text-[#047857] border border-[#047857]/25 dark:bg-[#11382B] dark:text-[#34D399] dark:border-[#34D399]/30 tabular-nums">
+                                {caloriePct}% of target
+                            </span>
+                        </div>
 
-                {/* 3. Daily Target */}
-                <div className="metric-card w-full flex flex-col items-center justify-center text-center p-4 sm:p-5 min-h-[124px]">
-                    <div className="metric-val">{profile?.calories_target ? Math.round(profile.calories_target) : '—'}</div>
-                    <div className="metric-lbl">Daily Target</div>
-                    <span className="text-xs text-slate-400 dark:text-slate-400 font-medium mt-1">kcal/day</span>
-                </div>
+                        <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2 sm:gap-3">
+                            <div className="rounded-xl bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] p-2.5 sm:p-3">
+                                <p className="text-[9px] min-[400px]:text-[10px] font-semibold uppercase tracking-wider text-[#4B6358] dark:text-[#93AFA2] truncate">
+                                    Daily Target
+                                </p>
+                                <p className="text-base min-[400px]:text-lg sm:text-xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums mt-1 leading-tight">
+                                    {targetCal ? targetCal.toLocaleString() : '—'}
+                                </p>
+                                <p className="text-[11px] text-[#647D71] dark:text-[#678578] mt-0.5">kcal</p>
+                            </div>
 
-                {/* 4. Consumed */}
-                <div className="metric-card w-full flex flex-col items-center justify-center text-center p-4 sm:p-5 min-h-[124px]">
-                    <div className="metric-val text-emerald-600 dark:text-green-400">
-                        {metrics?.calories_consumed ? Math.round(metrics.calories_consumed) : '0'}
+                            <div className="rounded-xl bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] p-2.5 sm:p-3">
+                                <p className="text-[9px] min-[400px]:text-[10px] font-semibold uppercase tracking-wider text-[#4B6358] dark:text-[#93AFA2] truncate">
+                                    Consumed
+                                </p>
+                                <p className="text-base min-[400px]:text-lg sm:text-xl font-bold text-[#047857] dark:text-[#34D399] tabular-nums mt-1 leading-tight">
+                                    {consumedCal.toLocaleString()}
+                                </p>
+                                <p className="text-[11px] text-[#647D71] dark:text-[#678578] mt-0.5">kcal</p>
+                            </div>
+
+                            <div className="rounded-xl bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] p-2.5 sm:p-3">
+                                <p className="text-[9px] min-[400px]:text-[10px] font-semibold uppercase tracking-wider text-[#4B6358] dark:text-[#93AFA2] truncate">
+                                    Remaining
+                                </p>
+                                <p className="text-base min-[400px]:text-lg sm:text-xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums mt-1 leading-tight">
+                                    {targetCal ? remainingCal.toLocaleString() : '—'}
+                                </p>
+                                <p className="text-[11px] text-[#647D71] dark:text-[#678578] mt-0.5">kcal</p>
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <div className="flex items-center justify-between text-xs tabular-nums">
+                                <span className="text-[#647D71] dark:text-[#678578]">
+                                    {consumedCal.toLocaleString()} of {targetCal ? targetCal.toLocaleString() : '—'} kcal
+                                </span>
+                                <span className="font-semibold text-[#0B1F17] dark:text-[#ECF7F1]">
+                                    {targetCal ? `${remainingCal.toLocaleString()} left` : '—'}
+                                </span>
+                            </div>
+                            <div className="h-2 w-full rounded-full bg-[#EEF5F1] dark:bg-[#14271F] overflow-hidden">
+                                <div
+                                    className="h-full rounded-full bg-[#047857] dark:bg-[#34D399] transition-all duration-500"
+                                    style={{ width: `${caloriePct}%` }}
+                                />
+                            </div>
+                        </div>
                     </div>
-                    <div className="metric-lbl">Consumed</div>
-                    <span className="text-xs text-slate-400 dark:text-slate-400 font-medium mt-1">kcal today</span>
                 </div>
 
-                {/* 5. Remaining */}
-                <div className="metric-card col-span-2 sm:col-span-2 lg:col-span-1 w-full flex flex-col items-center justify-center text-center p-4 sm:p-5 min-h-[124px]">
-                    <div className="metric-val text-amber-500">
-                        {profile?.calories_target ? Math.round(profile.calories_target - (metrics?.calories_consumed || 0)) : '—'}
+                {/* Right Stacked Column: BMI + Day Streak */}
+                <div className="lg:col-span-4 flex flex-col gap-4">
+                    {/* BODY MASS INDEX */}
+                    <div className="rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] p-5 flex-1 flex flex-col justify-between space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#4B6358] dark:text-[#93AFA2]">
+                                Body Mass Index
+                            </span>
+                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${bmiInfo.pillClass}`}>
+                                {bmiInfo.label}
+                            </span>
+                        </div>
+
+                        <div className="text-3xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums leading-none">
+                            {bmiValue !== null ? bmiValue.toFixed(2) : '—'}
+                        </div>
+
+                        <div className="space-y-2">
+                            <div className="relative py-1">
+                                <div className="grid grid-cols-4 gap-1 h-1.5 rounded-full overflow-hidden">
+                                    <div className="bg-[#2563EB] dark:bg-[#60A5FA] rounded-l-full" />
+                                    <div className="bg-[#059669] dark:bg-[#34D399]" />
+                                    <div className="bg-[#D97706] dark:bg-[#FBBF24]" />
+                                    <div className="bg-[#DC2626] dark:bg-[#F87171] rounded-r-full" />
+                                </div>
+                                {bmiValue !== null && (
+                                    <span
+                                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-3.5 rounded-full bg-white border-2 border-[#0B1F17] dark:border-[#0E1B16] shadow-sm"
+                                        style={{ left: `${bmiMarkerPct}%` }}
+                                    />
+                                )}
+                            </div>
+                            <p className="text-xs text-[#647D71] dark:text-[#678578]">
+                                Healthy range 18.5 – 24.9
+                            </p>
+                        </div>
                     </div>
-                    <div className="metric-lbl">Remaining</div>
-                    <span className="text-xs text-slate-400 dark:text-slate-400 font-medium mt-1">kcal left</span>
+
+                    {/* DAY STREAK */}
+                    <div className="rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] p-5 flex-1 flex flex-col justify-between space-y-3">
+                        <div className="flex items-center gap-1.5">
+                            <Flame className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FBBF24]" />
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#4B6358] dark:text-[#93AFA2]">
+                                Day Streak
+                            </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5">
+                                <span className="text-3xl font-bold text-[#B45309] dark:text-[#FBBF24] tabular-nums leading-none">
+                                    {currentStreakValue}
+                                </span>
+                                <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums">
+                                    Best: {longestStreakValue}d
+                                </span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                                {weekDays.map((day, idx) => {
+                                    const isActive = idx <= todayMonIdx && idx > todayMonIdx - activeStreakDays
+                                    const isToday = idx === todayMonIdx
+                                    return (
+                                        <div key={idx} className="flex flex-col items-center gap-1.5">
+                                            <span
+                                                className={`w-2.5 h-2.5 rounded-full transition-colors ${
+                                                    isActive
+                                                        ? 'bg-[#B45309] dark:bg-[#FBBF24]'
+                                                        : 'bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A]'
+                                                }`}
+                                            />
+                                            <span className={`text-[10px] font-semibold ${
+                                                isToday
+                                                    ? 'text-[#0B1F17] dark:text-[#ECF7F1]'
+                                                    : 'text-[#647D71] dark:text-[#678578]'
+                                            }`}>
+                                                {day}
+                                            </span>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             {!hasExistingMetrics && !isProfileError && !loadingProfile && (
-                <div className="card w-full border-dashed border-2 border-emerald-300 dark:border-emerald-700/50 bg-emerald-50/50 dark:bg-emerald-950/20 flex flex-col items-center py-8 gap-3">
+                <div className="rounded-2xl w-full border-dashed border-2 border-[#047857]/40 dark:border-[#34D399]/35 bg-[#DDF5E8]/40 dark:bg-[#0E1B16] flex flex-col items-center py-8 gap-3">
                     <span className="text-4xl">🧬</span>
-                    <p className="font-bold text-slate-800 dark:text-white">Complete Your Health Profile</p>
-                    <p className="text-sm text-slate-600 dark:text-slate-300 text-center max-w-md">Add your metrics to get your BMI, calorie target, and personalized meal plan</p>
+                    <p className="font-bold text-[#0B1F17] dark:text-[#ECF7F1]">Complete Your Health Profile</p>
+                    <p className="text-sm text-[#4B6358] dark:text-[#93AFA2] text-center max-w-md">Add your metrics to get your BMI, calorie target, and personalized meal plan</p>
                     <button onClick={() => setIsWizardOpen(true)} className="btn-primary btn-sm mt-1">Start Onboarding Wizard →</button>
                 </div>
             )}
@@ -313,56 +465,117 @@ export default function Dashboard() {
                 onComplete={() => setIsWizardOpen(false)}
             />
 
-            {/* Macros + Today's Plan */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 w-full min-w-0">
-                {/* Macro Breakdown */}
+            {/* Middle Row: Macro Targets (5 cols) + Current Meal (7 cols) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 w-full min-w-0 lg:flex-1">
+                {/* Macro Targets */}
                 {macroData.length > 0 && (
-                    <div className="card w-full min-w-0 overflow-hidden flex flex-col justify-between">
-                        <h2 className="font-bold text-slate-900 dark:text-white mb-3">Macro Targets</h2>
-                        <div className="w-full h-[180px] min-w-0 flex items-center justify-center">
-                            <ResponsiveContainer width="99%" height={180}>
+                    <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] p-5 sm:p-6 flex flex-col justify-between space-y-5 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-base font-bold text-[#0B1F17] dark:text-[#ECF7F1]">Macro targets</h2>
+                            <span className="text-xs text-[#647D71] dark:text-[#678578]">Daily split</span>
+                        </div>
+
+                        <div className="relative h-52 lg:flex-1 lg:min-h-[220px] w-full flex items-center justify-center">
+                            <ResponsiveContainer width="100%" height="100%">
                                 <PieChart>
-                                    <Pie data={macroData} cx="50%" cy="50%" innerRadius={55} outerRadius={80}
-                                        paddingAngle={4} dataKey="value">
+                                    <Pie
+                                        data={macroData}
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius="66%"
+                                        outerRadius="90%"
+                                        paddingAngle={3}
+                                        stroke="none"
+                                        dataKey="value"
+                                    >
                                         {macroData.map((d, i) => <Cell key={i} fill={d.color} />)}
                                     </Pie>
                                     <Tooltip formatter={(v, n) => [`${v}g`, n]} />
                                 </PieChart>
                             </ResponsiveContainer>
+                            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
+                                <span className="text-2xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums leading-none">
+                                    {targetCal ? targetCal.toLocaleString() : '—'}
+                                </span>
+                                <span className="text-[11px] text-[#647D71] dark:text-[#678578] mt-1">
+                                    kcal / day
+                                </span>
+                            </div>
                         </div>
-                        <div className="flex flex-wrap justify-center gap-3 sm:gap-4 mt-3">
+
+                        <div className="space-y-3.5">
                             {macroData.map(d => (
-                                <div key={d.name} className="flex items-center gap-1.5 text-xs">
-                                    <span className="w-3 h-3 rounded-full inline-block" style={{ background: d.color }} />
-                                    <span className="text-slate-600 dark:text-slate-300 font-medium">{d.name}: <strong className="text-slate-900 dark:text-white">{d.value}g</strong></span>
+                                <div key={d.name} className="space-y-1.5">
+                                    <div className="flex items-center justify-between text-xs">
+                                        <div className="flex items-center gap-2">
+                                            <span className="w-2 h-2 rounded-full inline-block" style={{ background: d.color }} />
+                                            <span className="text-[#4B6358] dark:text-[#93AFA2] font-medium">{d.name}</span>
+                                        </div>
+                                        <div className="flex items-center gap-2 tabular-nums">
+                                            <span className="font-bold text-[#0B1F17] dark:text-[#ECF7F1]">{d.value} g</span>
+                                            <span className="text-[#647D71] dark:text-[#678578] w-8 text-right">{d.pct}%</span>
+                                        </div>
+                                    </div>
+                                    <div className="h-1.5 w-full rounded-full bg-[#EEF5F1] dark:bg-[#14271F] overflow-hidden">
+                                        <div
+                                            className="h-full rounded-full transition-all duration-500"
+                                            style={{ width: `${d.pct}%`, backgroundColor: d.color }}
+                                        />
+                                    </div>
                                 </div>
                             ))}
                         </div>
                     </div>
                 )}
 
-                {/* Today's Meal Summary - Smart Time-based */}
-                <TodayMealSection
-                    plan={plan}
-                    localToday={localToday}
-                    profile={profile}
-                />
+                {/* Current Meal */}
+                <div className={`flex flex-col ${macroData.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
+                    <TodayMealSection
+                        plan={plan}
+                        localToday={localToday}
+                        profile={profile}
+                    />
+                </div>
+            </div>
             </div>
 
-            {/* Stats Row */}
+            {/* Bottom Summary Row: Plans generated, Days logged, Workouts done */}
             {summary?.stats && (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    <div className="metric-card">
-                        <div className="metric-val text-2xl">{summary.stats.total_plans_generated}</div>
-                        <div className="metric-lbl">Plans Generated</div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] p-4 sm:p-5 flex items-center gap-4">
+                        <div className="w-11 h-11 rounded-xl bg-[#DDF5E8] dark:bg-[#11382B] border border-[#047857]/20 dark:border-[#34D399]/25 text-[#047857] dark:text-[#34D399] flex items-center justify-center shrink-0">
+                            <Calendar className="w-5 h-5" />
+                        </div>
+                        <div>
+                            <p className="text-2xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums leading-none">
+                                {summary.stats.total_plans_generated}
+                            </p>
+                            <p className="text-xs text-[#647D71] dark:text-[#678578] mt-1">Plans generated</p>
+                        </div>
                     </div>
-                    <div className="metric-card">
-                        <div className="metric-val text-2xl">{summary.stats.total_logs}</div>
-                        <div className="metric-lbl">Days Logged</div>
+
+                    <div className="rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] p-4 sm:p-5 flex items-center gap-4">
+                        <div className="w-11 h-11 rounded-xl bg-[#DDF5E8] dark:bg-[#11382B] border border-[#047857]/20 dark:border-[#34D399]/25 text-[#047857] dark:text-[#34D399] flex items-center justify-center shrink-0">
+                            <CheckCircle2 className="w-5 h-5" />
+                        </div>
+                        <div>
+                            <p className="text-2xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums leading-none">
+                                {summary.stats.total_logs}
+                            </p>
+                            <p className="text-xs text-[#647D71] dark:text-[#678578] mt-1">Days logged</p>
+                        </div>
                     </div>
-                    <div className="metric-card">
-                        <div className="metric-val text-2xl">{summary.stats.workout_days}</div>
-                        <div className="metric-lbl">Workouts Done</div>
+
+                    <div className="rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] p-4 sm:p-5 flex items-center gap-4">
+                        <div className="w-11 h-11 rounded-xl bg-[#DDF5E8] dark:bg-[#11382B] border border-[#047857]/20 dark:border-[#34D399]/25 text-[#047857] dark:text-[#34D399] flex items-center justify-center shrink-0">
+                            <Dumbbell className="w-5 h-5" />
+                        </div>
+                        <div>
+                            <p className="text-2xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums leading-none">
+                                {summary.stats.workout_days}
+                            </p>
+                            <p className="text-xs text-[#647D71] dark:text-[#678578] mt-1">Workouts done</p>
+                        </div>
                     </div>
                 </div>
             )}
@@ -372,27 +585,6 @@ export default function Dashboard() {
 
             {/* Daily Challenges */}
             <DailyChallengesCard date={localToday} />
-
-            {/* Quick Feedback Banner */}
-            <div className="card p-5 sm:p-6 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-emerald-500/5 border border-emerald-500/20 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-4 text-center sm:text-left">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-700/20">
-                        <MessageSquarePlus className="w-6 h-6" />
-                    </div>
-                    <div>
-                        <h3 className="font-black text-slate-900 dark:text-white text-base">Got feedback or ideas for Metrivita?</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Tell us what you love or want improved and earn <strong className="text-amber-600 dark:text-amber-400 font-bold">+10 HealthCoins</strong>!
-                        </p>
-                    </div>
-                </div>
-                <Link
-                    to="/feedback"
-                    className="whitespace-nowrap px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-xs shadow-md shadow-emerald-700/20 hover:scale-105 active:scale-95 transition-all"
-                >
-                    Give Feedback (+10 🪙)
-                </Link>
-            </div>
 
             <CelebrationOverlay
                 newBadges={celebratingBadges}

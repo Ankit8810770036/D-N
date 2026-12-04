@@ -22,7 +22,7 @@ class TokenService
 
     // Reasons that can only be earned once per calendar day (midnight IST reset)
     const DAILY_REASONS = [
-        'daily_login', 'progress_logged', 'workout_logged', 'calorie_hit', 'meals_consumed',
+        'daily_login', 'progress_logged', 'workout_logged', 'calorie_hit', 'meals_consumed', 'feedback_submitted',
     ];
 
     // Reasons that can only be earned once ever (milestone bonuses)

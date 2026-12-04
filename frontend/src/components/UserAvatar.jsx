@@ -25,20 +25,24 @@ export default function UserAvatar({
         if (!rawUrl) return null
         if (rawUrl.startsWith('data:image') || rawUrl.includes('ui-avatars.com')) return rawUrl
 
+        // If any http:// backend URL points to /storage/..., rewrite via relative /storage/... so HTTPS proxy serves it
+        const storageIdx = rawUrl.indexOf('/storage/')
+        if (rawUrl.startsWith('http://') && storageIdx !== -1) {
+            return rawUrl.slice(storageIdx)
+        }
+
         // If pointing to localhost/127.0.0.1 on a deployed site or mobile device, point to the live API host
         if (rawUrl.startsWith('http://localhost') || rawUrl.startsWith('http://127.0.0.1')) {
-            const apiBase = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? 'https://diet-planner-api-njyc.onrender.com/api' : '')
-            if (apiBase) {
-                const hostOrigin = apiBase.replace(/\/api\/?$/, '')
-                const relativePath = rawUrl.replace(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, '')
-                return `${hostOrigin}${relativePath}`
-            }
+            const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
+            const hostOrigin = apiBase === '/api' ? '' : apiBase.replace(/\/api\/?$/, '')
+            const relativePath = rawUrl.replace(/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, '')
+            return `${hostOrigin}${relativePath}`
         }
 
         // If relative /storage path
         if (rawUrl.startsWith('/storage')) {
-            const apiBase = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? 'https://diet-planner-api-njyc.onrender.com/api' : '')
-            const hostOrigin = apiBase ? apiBase.replace(/\/api\/?$/, '') : ''
+            const apiBase = import.meta.env.VITE_API_BASE_URL || '/api'
+            const hostOrigin = apiBase === '/api' ? '' : apiBase.replace(/\/api\/?$/, '')
             return `${hostOrigin}${rawUrl}`
         }
 
@@ -69,7 +73,7 @@ export default function UserAvatar({
                     decoding="async"
                 />
             ) : (
-                <div className="w-full h-full rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white flex items-center justify-center font-bold font-outfit shadow-inner">
+                <div className="w-full h-full rounded-2xl bg-emerald-700 text-white flex items-center justify-center font-bold font-outfit shadow-inner">
                     {name ? initial : <User className="w-1/2 h-1/2" />}
                 </div>
             )}

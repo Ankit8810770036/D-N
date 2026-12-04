@@ -257,11 +257,11 @@ export default function OnboardingWizard({ isOpen, onComplete, initialData = {} 
     ]
     return createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
-            <div className="bg-white dark:bg-[#0d2b1f] border border-slate-200 dark:border-white/10 rounded-[32px] shadow-2xl w-full max-w-md max-h-[90dvh] landscape:max-h-[95dvh] flex flex-col overflow-hidden relative animate-in zoom-in-95 duration-300">
+            <div className="bg-white dark:bg-[#0E1B16] border border-slate-200 dark:border-white/10 rounded-[32px] shadow-2xl w-full max-w-md max-h-[90dvh] landscape:max-h-[95dvh] flex flex-col overflow-hidden relative animate-in zoom-in-95 duration-300">
                 {/* Progress bar */}
-                <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 flex-shrink-0 flex">
+                <div className="h-1.5 w-full bg-slate-100 dark:bg-white/10 flex-shrink-0 flex">
                     <div
-                        className="h-full bg-gradient-to-r from-emerald-600 to-teal-500 transition-all duration-500 ease-out"
+                        className="h-full bg-emerald-700 transition-all duration-500 ease-out"
                         style={{ width: `${(step / steps.length) * 100}%` }}
                     />
                 </div>

@@ -292,7 +292,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
             style={{ margin: 0, padding: '16px' }}
         >
             <div
-                className="bg-white dark:bg-gray-900 w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col relative border border-gray-100 dark:border-gray-800 max-h-[90vh] my-auto animate-scaleIn"
+                className="bg-white dark:bg-[#060E0B] w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col relative border border-gray-100 dark:border-gray-800 max-h-[90vh] my-auto animate-scaleIn"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
@@ -408,7 +408,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
                                         value={manualCode}
                                         onChange={(e) => setManualCode(e.target.value)}
                                         placeholder="e.g. 3017620422003"
-                                        className="flex-1 bg-white dark:bg-gray-800 border border-emerald-200 dark:border-emerald-700/60 rounded-xl px-3.5 py-2.5 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+                                        className="flex-1 bg-white dark:bg-[#0E1B16] border border-emerald-200 dark:border-emerald-700/60 rounded-xl px-3.5 py-2.5 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder:text-gray-400 dark:placeholder:text-gray-500"
                                     />
                                     <button
                                         type="submit"
@@ -427,7 +427,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
                     {scannedProduct && !logSuccessData && (
                         <div className="space-y-4 animate-fade-in">
                             {/* Product Info Card */}
-                            <div className="bg-slate-50 dark:bg-gray-800 rounded-2xl p-4 border border-emerald-200 dark:border-emerald-800/60 shadow-sm">
+                            <div className="bg-slate-50 dark:bg-[#0E1B16] rounded-2xl p-4 border border-emerald-200 dark:border-emerald-800/60 shadow-sm">
                                 <div className="flex gap-3.5 items-center pb-3 border-b border-slate-200 dark:border-gray-700">
                                     {scannedProduct.image_url ? (
                                         <img
@@ -461,19 +461,19 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
 
                                 {/* Macros Grid */}
                                 <div className="grid grid-cols-4 gap-2 pt-3">
-                                    <div className="bg-white dark:bg-gray-900/80 p-2 rounded-xl text-center border border-slate-100 dark:border-gray-800">
+                                    <div className="bg-white dark:bg-[#060E0B]/80 p-2 rounded-xl text-center border border-slate-100 dark:border-gray-800">
                                         <span className="text-[10px] text-slate-400 font-medium block">Protein</span>
                                         <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{scannedProduct.protein}g</span>
                                     </div>
-                                    <div className="bg-white dark:bg-gray-900/80 p-2 rounded-xl text-center border border-slate-100 dark:border-gray-800">
+                                    <div className="bg-white dark:bg-[#060E0B]/80 p-2 rounded-xl text-center border border-slate-100 dark:border-gray-800">
                                         <span className="text-[10px] text-slate-400 font-medium block">Carbs</span>
                                         <span className="text-xs font-bold text-sky-600 dark:text-sky-400">{scannedProduct.carbs}g</span>
                                     </div>
-                                    <div className="bg-white dark:bg-gray-900/80 p-2 rounded-xl text-center border border-slate-100 dark:border-gray-800">
+                                    <div className="bg-white dark:bg-[#060E0B]/80 p-2 rounded-xl text-center border border-slate-100 dark:border-gray-800">
                                         <span className="text-[10px] text-slate-400 font-medium block">Fat</span>
                                         <span className="text-xs font-bold text-amber-600 dark:text-amber-400">{scannedProduct.fat}g</span>
                                     </div>
-                                    <div className="bg-white dark:bg-gray-900/80 p-2 rounded-xl text-center border border-slate-100 dark:border-gray-800">
+                                    <div className="bg-white dark:bg-[#060E0B]/80 p-2 rounded-xl text-center border border-slate-100 dark:border-gray-800">
                                         <span className="text-[10px] text-slate-400 font-medium block">Fiber</span>
                                         <span className="text-xs font-bold text-teal-600 dark:text-teal-400">{scannedProduct.fiber || 0}g</span>
                                     </div>
@@ -481,7 +481,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
                             </div>
 
                             {/* Consumption Question & Action Block */}
-                            <div className="bg-gradient-to-br from-emerald-50 to-teal-50/60 dark:from-emerald-950/40 dark:to-teal-950/30 p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 space-y-3">
+                            <div className="bg-emerald-50/60 dark:bg-[#0E1B16] p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/60 space-y-3">
                                 <div className="flex items-center gap-2">
                                     <span className="p-1.5 rounded-lg bg-emerald-500 text-white shadow-xs">
                                         <Utensils className="w-4 h-4" />
@@ -501,7 +501,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
                                         type="button"
                                         onClick={handleConfirmEat}
                                         disabled={isLogging}
-                                        className="flex-1 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
+                                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
                                     >
                                         {isLogging ? (
                                             <>
@@ -519,7 +519,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
                                         type="button"
                                         onClick={handleDeclineEat}
                                         disabled={isLogging}
-                                        className="bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 text-slate-700 dark:text-gray-300 font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl hover:bg-slate-50 dark:hover:bg-gray-700 transition-colors"
+                                        className="bg-white dark:bg-[#0E1B16] border border-slate-200 dark:border-gray-700 text-slate-700 dark:text-gray-300 font-semibold text-xs sm:text-sm py-2.5 px-4 rounded-xl hover:bg-slate-50 dark:hover:bg-gray-700 transition-colors"
                                     >
                                         No, just checking
                                     </button>
@@ -543,7 +543,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
                                 </p>
                             </div>
 
-                            <div className="bg-slate-50 dark:bg-gray-800 p-3.5 rounded-2xl border border-slate-200 dark:border-gray-700 text-left space-y-2">
+                            <div className="bg-slate-50 dark:bg-[#0E1B16] p-3.5 rounded-2xl border border-slate-200 dark:border-gray-700 text-left space-y-2">
                                 <div className="flex justify-between text-xs font-semibold">
                                     <span className="text-slate-500 dark:text-gray-400">Total Consumed Today:</span>
                                     <span className="text-slate-800 dark:text-white font-bold">{logSuccessData.consumed_today} / {logSuccessData.target_calories} kcal</span>
@@ -570,7 +570,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
                                 <button
                                     type="button"
                                     onClick={handleScanAnother}
-                                    className="px-4 py-2.5 bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-gray-300 font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
+                                    className="px-4 py-2.5 bg-slate-100 dark:bg-[#0E1B16] text-slate-700 dark:text-gray-300 font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-slate-200 dark:hover:bg-gray-700 transition-colors"
                                 >
                                     Scan Another
                                 </button>
@@ -581,7 +581,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
 
                 {/* Footer */}
                 {!logSuccessData && (
-                    <div className="p-4 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-100 dark:border-gray-800 flex justify-between items-center">
+                    <div className="p-4 bg-gray-50 dark:bg-[#0E1B16]/50 border-t border-gray-100 dark:border-gray-800 flex justify-between items-center">
                         {scannedProduct ? (
                             <button
                                 onClick={handleScanAnother}
@@ -593,7 +593,7 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
 
                         <button
                             onClick={onClose}
-                            className="w-full sm:w-auto px-6 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-all text-xs uppercase tracking-wider"
+                            className="w-full sm:w-auto px-6 py-2.5 bg-white dark:bg-[#0E1B16] border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-all text-xs uppercase tracking-wider"
                         >
                             Close
                         </button>

@@ -70,11 +70,15 @@ export function AuthProvider({ children }) {
         const fetchMe = () => {
             const token = localStorage.getItem('token')
             if (token) {
-                api.get('/me')
+                const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]
+                api.get(`/me?date=${localToday}`)
                     .then(({ data }) => {
                         setUser(data)
                         localStorage.setItem('user', JSON.stringify(data))
                         syncUserProfileCache(data)
+                        queryClient.invalidateQueries({ queryKey: ['tokens'] })
+                        queryClient.invalidateQueries({ queryKey: ['userTokens'] })
+                        queryClient.invalidateQueries({ queryKey: ['summary'] })
                     })
                     .catch((err) => {
                         // Only log out on explicit 401 Unauthorized (invalid/expired token)

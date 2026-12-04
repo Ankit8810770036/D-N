@@ -57,17 +57,22 @@ class HealthProfileController extends Controller
     public function update(Request $request)
     {
         $validated = $request->validate([
-            'age'             => 'required|integer|min:1|max:120',
-            'gender'          => 'required|in:male,female,other',
-            'height_cm'       => 'required|numeric|min:50|max:300',
-            'weight_kg'       => 'required|numeric|min:10|max:500',
-            'waist_cm'        => 'nullable|numeric',
-            'goal'            => 'required|in:lose,gain,maintain',
-            'activity_level'  => 'required|in:sedentary,light,moderate,active,very_active',
-            'sleep_hours'     => 'nullable|numeric|min:0|max:24',
-            'diseases'        => 'nullable|array',
-            'allergies'       => 'nullable|array',
-            'food_preference' => 'required|in:veg,non-veg,vegan,jain,keto,paleo',
+            'age'                 => 'required|integer|min:1|max:120',
+            'gender'              => 'required|in:male,female,other',
+            'height_cm'           => 'required|numeric|min:50|max:300',
+            'weight_kg'           => 'required|numeric|min:10|max:500',
+            'target_weight_kg'    => 'nullable|numeric|min:20|max:300',
+            'waist_cm'            => 'nullable|numeric',
+            'goal'                => 'required|in:lose,gain,maintain',
+            'weekly_pace'         => 'nullable|in:0.25,0.5,0.75',
+            'activity_level'      => 'required|in:sedentary,light,moderate,active,very_active',
+            'sleep_hours'         => 'nullable|numeric|min:0|max:24',
+            'diseases'            => 'nullable|array',
+            'allergies'           => 'nullable|array',
+            'disliked_foods'      => 'nullable|array',
+            'food_preference'     => 'required|in:veg,non-veg,vegan,jain,keto,paleo',
+            'meals_per_day'       => 'nullable|integer|in:3,4',
+            'regional_preference' => 'nullable|in:all,north,south',
         ]);
 
         $user    = $request->user();
@@ -92,6 +97,16 @@ class HealthProfileController extends Controller
         );
         $tdee   = $this->calculator->calculateTDEE($bmr, $validated['activity_level']);
         $target = $this->calculator->calculateCaloriesTarget($tdee, $validated['goal'], $validated['gender']);
+
+        $pace = $validated['weekly_pace'] ?? '0.5';
+        if ($validated['goal'] === 'lose') {
+            $delta = $pace === '0.25' ? 275 : ($pace === '0.75' ? 700 : 500);
+            $floor = $validated['gender'] === 'female' ? 1200 : 1500;
+            $target = max($floor, round($tdee - $delta));
+        } elseif ($validated['goal'] === 'gain') {
+            $delta = $pace === '0.25' ? 250 : ($pace === '0.75' ? 550 : 400);
+            $target = round($tdee + $delta);
+        }
 
         $profile->update(array_merge($validated, [
             'bmi'             => $bmi,

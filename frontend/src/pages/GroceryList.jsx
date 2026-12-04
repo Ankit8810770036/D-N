@@ -3,51 +3,66 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { 
-    ShoppingBag, 
-    CheckCircle, 
-    Circle, 
-    Printer, 
-    Copy, 
-    RefreshCw, 
-    Calendar, 
-    Tag, 
-    FileDown, 
-    Share2, 
+import {
+    ShoppingBag,
+    CheckCircle,
+    Circle,
+    Printer,
+    Copy,
+    RefreshCw,
+    Calendar,
+    Tag,
+    FileDown,
+    Share2,
     MessageCircle,
     Loader2,
-    Check
+    Check,
+    Users,
+    Leaf,
+    Apple,
+    Wheat,
+    Droplets,
+    Coffee,
+    Fish,
+    Sparkles,
+    Package
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-// Map category slugs → human labels + emoji
+// Map category slugs → human labels + lucide icon
 const CATEGORY_META = {
-    'vegetables':  { label: 'Vegetables',       emoji: '🥦' },
-    'fruits':      { label: 'Fruits',           emoji: '🍎' },
-    'grains':      { label: 'Grains & Cereals', emoji: '🌾' },
-    'protein':     { label: 'Protein Foods',    emoji: '🍗' },
-    'dairy':       { label: 'Dairy',            emoji: '🥛' },
-    'nuts':        { label: 'Nuts & Seeds',     emoji: '🥜' },
-    'oils':        { label: 'Oils & Fats',      emoji: '🫙' },
-    'spices':      { label: 'Spices & Herbs',   emoji: '🌿' },
-    'beverages':   { label: 'Beverages',        emoji: '🥤' },
-    'legumes':     { label: 'Legumes & Pulses', emoji: '🫘' },
-    'seafood':     { label: 'Seafood',          emoji: '🐟' },
-    'custom':      { label: 'Custom Foods',     emoji: '✨' },
-    'other':       { label: 'Other',            emoji: '🛒' },
+    'vegetables': { label: 'Vegetables', Icon: Leaf },
+    'fruits': { label: 'Fruits', Icon: Apple },
+    'grains': { label: 'Grains & Cereals', Icon: Wheat },
+    'protein': { label: 'Protein Foods', Icon: Package },
+    'dairy': { label: 'Dairy', Icon: Droplets },
+    'nuts': { label: 'Nuts & Seeds', Icon: Sparkles },
+    'oils': { label: 'Oils & Fats', Icon: Droplets },
+    'spices': { label: 'Spices & Herbs', Icon: Leaf },
+    'beverages': { label: 'Beverages', Icon: Coffee },
+    'legumes': { label: 'Legumes & Pulses', Icon: Package },
+    'seafood': { label: 'Seafood', Icon: Fish },
+    'custom': { label: 'Custom Foods', Icon: Sparkles },
+    'other': { label: 'Other', Icon: ShoppingBag },
 };
 
 function getCategoryMeta(cat) {
     const key = (cat || 'other').toLowerCase();
-    return CATEGORY_META[key] || { label: cat || 'Other', emoji: '🛒' };
+    return CATEGORY_META[key] || { label: cat || 'Other', Icon: ShoppingBag };
 }
 
 const GroceryList = () => {
     const queryClient = useQueryClient();
-    const navigate    = useNavigate();
-    const { user }    = useAuth();
+    const navigate = useNavigate();
+    const { user } = useAuth();
     const [downloadingPdf, setDownloadingPdf] = useState(false);
     const [copied, setCopied] = useState(false);
+    const [servingsMultiplier, setServingsMultiplier] = useState(1);
+
+    const formatScaledQty = (qty) => {
+        const scaled = Number(qty || 0) * servingsMultiplier;
+        return Number.isInteger(scaled) ? scaled : Math.round(scaled * 10) / 10;
+    };
 
     const getLocalToday = () => {
         return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0];
@@ -79,9 +94,9 @@ const GroceryList = () => {
                     if (!old || !old.groceries) return old;
                     return {
                         ...old,
-                        groceries: old.groceries.map(g => 
-                            JSON.stringify(g.item_ids) === JSON.stringify(item_ids) 
-                                ? { ...g, is_bought } 
+                        groceries: old.groceries.map(g =>
+                            JSON.stringify(g.item_ids) === JSON.stringify(item_ids)
+                                ? { ...g, is_bought }
                                 : g
                         )
                     };
@@ -101,21 +116,21 @@ const GroceryList = () => {
     const handleToggle = (item) => {
         const currentData = queryClient.getQueryData(['grocery-list']);
         let currentState = item.is_bought;
-        
+
         if (currentData && currentData.groceries) {
             const cacheItem = currentData.groceries.find(g => JSON.stringify(g.item_ids) === JSON.stringify(item.item_ids));
             if (cacheItem) {
                 currentState = cacheItem.is_bought;
             }
         }
-        
+
         toggleMutation.mutate({ item_ids: item.item_ids, is_bought: !currentState });
     };
 
-    const groceries  = data?.groceries  || [];
-    const planDates  = data?.plan_dates  || [];
-    const dateRange  = data?.date_range  || null;
-    const daysFound  = data?.days_found  || 0;
+    const groceries = data?.groceries || [];
+    const planDates = data?.plan_dates || [];
+    const dateRange = data?.date_range || null;
+    const daysFound = data?.days_found || 0;
 
     // Group items by category
     const grouped = groceries.reduce((acc, item) => {
@@ -135,16 +150,19 @@ const GroceryList = () => {
         if (user?.name) {
             lines.push(`👤 *Plan for:* ${user.name}`);
         }
+        if (servingsMultiplier > 1) {
+            lines.push(`🍲 *Scaled for:* ${servingsMultiplier} people`);
+        }
         lines.push('');
 
         const sortedCats = Object.keys(grouped).sort();
         sortedCats.forEach(cat => {
             const meta = getCategoryMeta(cat);
             const items = grouped[cat];
-            lines.push(`${meta.emoji} *${meta.label.toUpperCase()}*`);
+            lines.push(`*${meta.label.toUpperCase()}*`);
             items.forEach(item => {
                 const checkMark = item.is_bought ? '[✓]' : '[ ]';
-                lines.push(`${checkMark} ${item.name} — ${item.total_quantity} ${item.unit}`);
+                lines.push(`${checkMark} ${item.name} — ${formatScaledQty(item.total_quantity)} ${item.unit}`);
             });
             lines.push('');
         });
@@ -210,7 +228,7 @@ const GroceryList = () => {
     }
 
     const boughtCount = groceries.filter(i => i.is_bought).length;
-    const progress    = groceries.length > 0 ? Math.round((boughtCount / groceries.length) * 100) : 0;
+    const progress = groceries.length > 0 ? Math.round((boughtCount / groceries.length) * 100) : 0;
 
     return (
         <div className="w-full space-y-8 pb-20 font-outfit animate-fade-in">
@@ -218,17 +236,16 @@ const GroceryList = () => {
             {/* ── Header ── */}
             <div className="page-header flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
                 <div className="min-w-0">
-                    <h1 className="page-title flex items-center gap-2.5 sm:gap-3">
-                        <ShoppingBag className="w-7 h-7 sm:w-9 sm:h-9 text-emerald-600 shrink-0" />
+                    <h1 className="page-title flex items-center gap-2.5">
+                        <ShoppingBag className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         <span className="truncate">Smart Grocery List</span>
                     </h1>
                     {dateRange ? (
-                        <div className="page-subtitle flex flex-wrap items-center gap-x-2 gap-y-1.5 mt-1.5">
+                        <div className="page-subtitle flex flex-wrap items-center gap-x-2 gap-y-1.5 mt-1">
                             <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                                 <Calendar className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                                <span>Covering your meal plans:</span>
+                                <span>{dateRange}</span>
                             </span>
-                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">{dateRange}</span>
                             <span className="text-xs bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">
                                 {daysFound} day{daysFound !== 1 ? 's' : ''}
                             </span>
@@ -245,7 +262,7 @@ const GroceryList = () => {
                         onClick={handleWhatsAppShare}
                         disabled={groceries.length === 0}
                         title="Share consolidated grocery list to WhatsApp"
-                        className="bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold py-2 px-3.5 rounded-xl text-sm flex items-center gap-2 shadow-sm hover:shadow transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:-translate-y-0.5"
+                        className="h-10 sm:h-11 bg-[#25D366] hover:bg-[#20bd5a] text-white font-semibold px-4 rounded-xl text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98]"
                     >
                         <MessageCircle className="w-4 h-4 fill-white text-[#25D366]" />
                         <span>WhatsApp</span>
@@ -256,7 +273,7 @@ const GroceryList = () => {
                         onClick={handleDownloadPDF}
                         disabled={groceries.length === 0 || downloadingPdf}
                         title="Download printable PDF shopping list"
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3.5 rounded-xl text-sm flex items-center gap-2 shadow-sm hover:shadow transition-all disabled:opacity-40 disabled:cursor-not-allowed hover:-translate-y-0.5"
+                        className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                         {downloadingPdf ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -271,7 +288,7 @@ const GroceryList = () => {
                         onClick={handleCopy}
                         disabled={groceries.length === 0}
                         title="Copy structured list with checkboxes"
-                        className="btn-secondary flex items-center gap-2 text-sm py-2 px-3 disabled:opacity-40"
+                        className="btn-secondary disabled:opacity-40"
                     >
                         {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                         <span>{copied ? 'Copied!' : 'Copy'}</span>
@@ -282,7 +299,7 @@ const GroceryList = () => {
                         onClick={handlePrint}
                         disabled={groceries.length === 0}
                         title="Print shopping list"
-                        className="btn-secondary flex items-center gap-2 text-sm py-2 px-3 disabled:opacity-40"
+                        className="btn-secondary disabled:opacity-40"
                     >
                         <Printer className="w-4 h-4" />
                         <span>Print</span>
@@ -293,7 +310,7 @@ const GroceryList = () => {
                         onClick={() => refetch()}
                         disabled={isFetching}
                         title="Refresh grocery list"
-                        className="p-2 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 transition-colors"
+                        className="h-10 sm:h-11 w-10 sm:w-11 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.04] hover:bg-slate-50 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 inline-flex items-center justify-center transition-colors"
                     >
                         <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin text-emerald-600' : ''}`} />
                     </button>
@@ -311,24 +328,49 @@ const GroceryList = () => {
                 </div>
             )}
 
-            {/* ── Progress bar ── */}
+            {/* ── Progress & Family Portion Scaling Bar ── */}
             {groceries.length > 0 && (
-                <div className="card py-4 px-5 flex items-center gap-4">
-                    <div className="flex-1">
-                        <div className="flex justify-between text-sm font-semibold text-gray-600 dark:text-gray-300 mb-1.5">
-                            <span>{boughtCount} of {groceries.length} items bought</span>
-                            <span className="text-emerald-600 font-bold">{progress}%</span>
+                <div className="card py-4 px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex-1 flex items-center gap-4 min-w-0">
+                        <div className="flex-1 min-w-0">
+                            <div className="flex justify-between text-sm font-semibold text-gray-600 dark:text-gray-300 mb-1.5">
+                                <span>{boughtCount} of {groceries.length} items bought</span>
+                                <span className="text-emerald-600 font-bold">{progress}%</span>
+                            </div>
+                            <div className="h-2.5 bg-gray-100 dark:bg-white/10 rounded-full overflow-hidden">
+                                <div
+                                    className="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full transition-all duration-500"
+                                    style={{ width: `${progress}%` }}
+                                />
+                            </div>
                         </div>
-                        <div className="h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                            <div
-                                className="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full transition-all duration-500"
-                                style={{ width: `${progress}%` }}
-                            />
+                        {progress === 100 && (
+                            <span className="text-2xl animate-bounce" title="All done!">🎉</span>
+                        )}
+                    </div>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-white/10 shrink-0">
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5">
+                            <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span>Cooking for:</span>
+                        </span>
+                        <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-white/5 p-1 rounded-xl border border-slate-200/70 dark:border-white/10">
+                            {[1, 2, 3, 4].map((count) => (
+                                <button
+                                    key={count}
+                                    type="button"
+                                    onClick={() => setServingsMultiplier(count)}
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${servingsMultiplier === count
+                                        ? 'bg-emerald-600 text-white shadow-2xs'
+                                        : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-white/10'
+                                        }`}
+                                    title={`Scale quantities for ${count} ${count === 1 ? 'person' : 'people'}`}
+                                >
+                                    {count}x
+                                </button>
+                            ))}
                         </div>
                     </div>
-                    {progress === 100 && (
-                        <span className="text-2xl animate-bounce" title="All done!">🎉</span>
-                    )}
                 </div>
             )}
 
@@ -350,15 +392,15 @@ const GroceryList = () => {
                 /* ── Grouped Items ── */
                 <div className="space-y-6">
                     {Object.entries(grouped).sort(([a], [b]) => a.localeCompare(b)).map(([cat, items]) => {
-                        const meta        = getCategoryMeta(cat);
-                        const allBought   = items.every(i => i.is_bought);
+                        const meta = getCategoryMeta(cat);
+                        const allBought = items.every(i => i.is_bought);
                         const boughtInCat = items.filter(i => i.is_bought).length;
 
                         return (
                             <div key={cat}>
                                 {/* Category header */}
                                 <div className="flex items-center gap-2 mb-3">
-                                    <span className="text-xl">{meta.emoji}</span>
+                                    <meta.Icon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     <h2 className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-gray-400">{meta.label}</h2>
                                     <span className="ml-auto text-xs font-semibold text-slate-400">{boughtInCat}/{items.length}</span>
                                     <div className={`w-2 h-2 rounded-full ${allBought ? 'bg-emerald-500' : 'bg-slate-300'}`} />
@@ -371,21 +413,21 @@ const GroceryList = () => {
                                             onClick={() => handleToggle(item)}
                                             className={`card p-4 group cursor-pointer transition-all border flex items-center justify-between gap-4
                                                 ${item.is_bought
-                                                    ? 'bg-slate-50/60 dark:bg-gray-800/30 border-slate-100 dark:border-gray-700/50 opacity-60'
-                                                    : 'hover:border-emerald-300 bg-white dark:bg-gray-800 hover:shadow-md hover:-translate-y-0.5'
+                                                    ? 'bg-slate-50/60 dark:bg-[#060E0B]/40 border-slate-100 dark:border-white/10 opacity-60'
+                                                    : 'hover:border-emerald-300 bg-white dark:bg-[#060E0B]/90 border-slate-200/70 dark:border-white/10 hover:border-emerald-500/40 hover:shadow-md hover:-translate-y-0.5'
                                                 }`}
                                         >
                                             <div className="flex items-center gap-4 flex-1 min-w-0">
-                                                {/* Checkbox circle */}
-                                                <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all
-                                                    ${item.is_bought
-                                                        ? 'bg-emerald-500 text-white shadow-sm'
-                                                        : 'bg-slate-100 dark:bg-gray-700 text-slate-300 group-hover:bg-emerald-50 group-hover:text-emerald-500'
-                                                    }`}>
-                                                    {item.is_bought
-                                                        ? <CheckCircle className="w-5 h-5" />
-                                                        : <Circle className="w-5 h-5" />
-                                                    }
+                                                {/* Checkbox (matches Diet Planner) */}
+                                                <div
+                                                    role="checkbox"
+                                                    aria-checked={Boolean(item.is_bought)}
+                                                    className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-all border ${item.is_bought
+                                                        ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs shadow-emerald-700/30'
+                                                        : 'border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 group-hover:border-emerald-500'
+                                                        }`}
+                                                >
+                                                    {item.is_bought ? <Check className="w-4 h-4 stroke-[3] text-white" /> : null}
                                                 </div>
 
                                                 <div className="min-w-0">
@@ -403,7 +445,7 @@ const GroceryList = () => {
                                             <div className="shrink-0 text-right">
                                                 <p className={`text-2xl font-black tabular-nums leading-none
                                                     ${item.is_bought ? 'text-slate-300' : 'text-emerald-700 dark:text-emerald-400'}`}>
-                                                    {item.total_quantity}
+                                                    {formatScaledQty(item.total_quantity)}
                                                     <span className="text-xs font-bold text-slate-400 ml-1 uppercase">
                                                         {item.unit}
                                                     </span>

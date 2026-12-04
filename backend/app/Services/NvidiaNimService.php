@@ -45,7 +45,7 @@ class NvidiaNimService
      * @param string|null $customSystemInstruction Profile-specific context
      * @return string|null Generated response
      */
-    public function generateContent(array $parts, ?string $customSystemInstruction = null): ?string
+    public function generateContent(array $parts, ?string $customSystemInstruction = null, int $maxTokens = 450): ?string
     {
         $userText   = '';
         $imageData  = null;
@@ -105,7 +105,7 @@ class NvidiaNimService
                         ],
                         'temperature' => 0.35,
                         'top_p'       => 0.85,
-                        'max_tokens'  => 450,
+                        'max_tokens'  => $maxTokens,
                     ]);
 
                 if ($response->successful()) {
@@ -124,7 +124,7 @@ class NvidiaNimService
 
         // ── Secondary LLM Fallback: Groq AI ──
         if ($this->groq->isConfigured()) {
-            $groqReply = $this->groq->generateContent($parts, $systemContent);
+            $groqReply = $this->groq->generateContent($parts, $systemContent, $maxTokens);
             if (!empty($groqReply)) {
                 return $groqReply;
             }

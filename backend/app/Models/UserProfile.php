@@ -7,14 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 class UserProfile extends Model
 {
     protected $fillable = [
-        'user_id', 'age', 'gender', 'height_cm', 'weight_kg', 'waist_cm',
-        'goal', 'activity_level', 'sleep_hours', 'diseases', 'allergies',
-        'food_preference', 'bmi', 'bmr', 'tdee', 'calories_target',
+        'user_id', 'age', 'gender', 'height_cm', 'weight_kg', 'target_weight_kg', 'waist_cm',
+        'goal', 'weekly_pace', 'activity_level', 'sleep_hours', 'diseases', 'allergies', 'disliked_foods',
+        'food_preference', 'meals_per_day', 'regional_preference', 'bmi', 'bmr', 'tdee', 'calories_target',
     ];
 
     protected $casts = [
         'diseases' => 'array',
         'allergies' => 'array',
+        'disliked_foods' => 'array',
     ];
 
     public function user()

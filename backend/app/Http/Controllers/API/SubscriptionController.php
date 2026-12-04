@@ -31,6 +31,10 @@ class SubscriptionController extends Controller
             return response()->json(['message' => 'You are already a Premium member.'], 422);
         }
 
+        if (empty($this->keyId) || empty($this->keySecret)) {
+            return response()->json(['message' => 'Payment gateway is not configured on the server.'], 503);
+        }
+
         // Server-side price calculation: Default to full price (₹499 = 49900 paise)
         $amountInPaise = 49900;
 
@@ -112,6 +116,14 @@ class SubscriptionController extends Controller
                 'payment_id' => $request->razorpay_payment_id,
             ]);
             return response()->json(['message' => 'Payment verification failed. Please contact support.'], 422);
+        }
+
+        // Idempotency guard: if this payment was already verified for this user, return success without re-extending
+        if ($user->plan_type === 'premium' && $user->subscription_id === $request->razorpay_payment_id) {
+            return response()->json([
+                'message' => '🎉 Welcome to Premium! Your plan is active.',
+                'user'    => $user->fresh(),
+            ]);
         }
 
         // Signature is valid — upgrade the user

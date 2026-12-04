@@ -5,7 +5,7 @@ export default function NotFound() {
     const { user } = useAuth()
 
     return (
-        <div className="min-h-screen relative flex items-center justify-center font-outfit bg-cover bg-center bg-[#081c15] overflow-x-hidden"
+        <div className="min-h-screen relative flex items-center justify-center font-outfit bg-cover bg-center bg-[#060E0B] overflow-x-hidden"
             style={{ backgroundImage: "url('https://images.unsplash.com/photo-1498837167922-41c3735b2385?auto=format&fit=crop&q=80')" }}>
 
             {/* Background Glow Orbs */}

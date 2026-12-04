@@ -75,11 +75,11 @@ export default function CustomSelect({
         return text.includes(searchTerm.toLowerCase())
     })
 
-    // Size variants
+    // Size variants (matched to .input-field / .select-field)
     const sizeClasses = {
-        sm: 'py-2 px-3 text-xs rounded-xl min-h-[36px]',
-        md: 'py-3 px-4 text-sm rounded-2xl min-h-[46px]',
-        lg: 'py-3.5 px-5 text-base rounded-2xl min-h-[52px]',
+        sm: 'py-1.5 px-3 text-xs rounded-lg min-h-[34px]',
+        md: 'py-2.5 px-3.5 text-sm rounded-lg min-h-[46px]',
+        lg: 'py-3 px-4 text-base rounded-lg min-h-[50px]',
     }
 
     return (
@@ -94,7 +94,7 @@ export default function CustomSelect({
                 className={`w-full flex items-center justify-between gap-3 text-left transition-all duration-200 border
                     ${sizeClasses[size] || sizeClasses.md}
                     ${isOpen
-                        ? 'border-emerald-500 ring-4 ring-emerald-500/10 bg-white dark:bg-[#0c241a] dark:border-emerald-400 dark:shadow-[0_0_20px_rgba(16,185,129,0.25)]'
+                        ? 'border-emerald-500 ring-4 ring-emerald-500/10 bg-white dark:bg-[#0E1B16] dark:border-emerald-400 dark:shadow-[0_0_20px_rgba(16,185,129,0.25)]'
                         : 'border-slate-200 hover:border-slate-300 bg-white dark:bg-black/40 dark:border-white/20 dark:hover:border-white/30'
                     }
                     ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
@@ -130,10 +130,10 @@ export default function CustomSelect({
 
             {/* Dropdown Menu Popup */}
             {isOpen && (
-                <div className="absolute z-50 left-0 right-0 mt-2 bg-white dark:bg-[#0b2118] border border-slate-200 dark:border-white/15 rounded-2xl shadow-2xl shadow-slate-900/20 py-2 max-h-64 overflow-y-auto backdrop-blur-xl animate-fade-in font-outfit">
+                <div className="absolute z-50 left-0 right-0 mt-1.5 bg-white dark:bg-[#0b2118] border border-slate-200 dark:border-white/15 rounded-xl shadow-2xl shadow-slate-900/20 py-1.5 max-h-64 overflow-y-auto backdrop-blur-xl animate-fade-in font-outfit">
                     {/* Optional Search */}
                     {searchable && (
-                        <div className="px-3 pb-2 mb-1 border-b border-slate-100 dark:border-white/10">
+                        <div className="px-2.5 pb-1.5 mb-1 border-b border-slate-100 dark:border-white/10">
                             <div className="relative">
                                 <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                 <input
@@ -142,7 +142,7 @@ export default function CustomSelect({
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                     placeholder="Search..."
-                                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                                     onClick={(e) => e.stopPropagation()}
                                 />
                             </div>

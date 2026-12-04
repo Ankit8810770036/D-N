@@ -35,7 +35,7 @@ export default function CelebrationOverlay({ newBadges = [], onComplete }) {
 
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in duration-500 font-outfit">
-            <div className="bg-white dark:bg-[#0c241a] dark:border dark:border-white/15 rounded-3xl sm:rounded-[40px] shadow-2xl p-6 sm:p-8 max-w-sm w-full text-center space-y-5 sm:space-y-6 animate-in zoom-in-95 duration-500">
+            <div className="bg-white dark:bg-[#0E1B16] dark:border dark:border-white/15 rounded-3xl sm:rounded-[40px] shadow-2xl p-6 sm:p-8 max-w-sm w-full text-center space-y-5 sm:space-y-6 animate-in zoom-in-95 duration-500">
                 <div className="relative">
                     <div className="absolute inset-0 animate-ping bg-orange-200 dark:bg-orange-500/20 rounded-full opacity-20" />
                     <div className="w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-orange-400 to-red-500 rounded-full mx-auto flex items-center justify-center text-4xl sm:text-5xl shadow-xl relative z-10">
@@ -60,7 +60,7 @@ export default function CelebrationOverlay({ newBadges = [], onComplete }) {
                             onComplete()
                         }
                     }}
-                    className="w-full py-3.5 sm:py-4 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white rounded-2xl font-bold active:scale-95 transition-all shadow-lg shadow-emerald-700/20 text-sm sm:text-base"
+                    className="w-full py-3.5 sm:py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold active:scale-95 transition-all shadow-lg shadow-emerald-700/20 text-sm sm:text-base"
                 >
                     {currentBadgeIndex + 1 < newBadges.length ? 'Next Badge! →' : 'Awesome! 🎉'}
                 </button>

@@ -11,7 +11,7 @@ const CATEGORIES = [
     { id: 'feature', label: 'Feature Request', icon: '💡', color: 'border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800' },
     { id: 'accuracy', label: 'Meal Plan Accuracy', icon: '🥗', color: 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800' },
     { id: 'ui', label: 'Mobile / UI Issue', icon: '📱', color: 'border-sky-300 bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800' },
-    { id: 'general', label: 'General Feedback', icon: '💬', color: 'border-purple-300 bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800' },
+    { id: 'general', label: 'General Feedback', icon: '💬', color: 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30' },
 ]
 
 const DRAFT_FEEDBACK_KEY = 'metrivita_feedback_draft'
@@ -72,6 +72,8 @@ export default function FeedbackModal({ isOpen, onClose, onSuccess, initialCateg
             queryClient.invalidateQueries({ queryKey: ['userFeedbacks'] })
             queryClient.invalidateQueries({ queryKey: ['walletBalance'] })
             queryClient.invalidateQueries({ queryKey: ['walletTransactions'] })
+            queryClient.invalidateQueries({ queryKey: ['tokens'] })
+            queryClient.invalidateQueries({ queryKey: ['userTokens'] })
             localStorage.removeItem(DRAFT_FEEDBACK_KEY)
             setTitle('')
             setMessage('')
@@ -127,13 +129,13 @@ export default function FeedbackModal({ isOpen, onClose, onSuccess, initialCateg
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
             <div 
-                className="relative w-full max-w-lg bg-white dark:bg-[#0c241a] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh] animate-scaleIn font-outfit"
+                className="relative w-full max-w-lg bg-white dark:bg-[#0E1B16] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh] animate-scaleIn font-outfit"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="px-6 py-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/20">
+                <div className="px-6 py-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-emerald-50/60 dark:bg-[#060E0B]">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-md shadow-emerald-700/20">
+                        <div className="w-10 h-10 rounded-2xl bg-emerald-700 flex items-center justify-center text-white shadow-md shadow-emerald-700/20">
                             <MessageSquarePlus className="w-5 h-5" />
                         </div>
                         <div>
@@ -290,7 +292,7 @@ export default function FeedbackModal({ isOpen, onClose, onSuccess, initialCateg
                         <button
                             type="submit"
                             disabled={mutation.isPending}
-                            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-xs font-bold shadow-md shadow-emerald-700/20 disabled:opacity-50 flex items-center gap-2 transition-all hover:scale-105 active:scale-95"
+                            className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-700/20 disabled:opacity-50 flex items-center gap-2 transition-all hover:scale-105 active:scale-95"
                         >
                             {mutation.isPending ? (
                                 <>

@@ -1,18 +1,19 @@
 import { useEffect, useState, useRef, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
-import { Camera, Trash2, User as UserIcon } from 'lucide-react'
+import { Camera, Trash2, User as UserIcon, Lock, Bell, Download, FileText, ShieldCheck, Eye, EyeOff, X, Check } from 'lucide-react'
 import CustomSelect from '../components/CustomSelect'
 
 const activityLevels = [
-    { value: 'sedentary', label: '🪑 Sedentary', desc: 'Little or no exercise' },
-    { value: 'light', label: '🚶 Light', desc: '1-3 days/week' },
-    { value: 'moderate', label: '🏃 Moderate', desc: '3-5 days/week' },
-    { value: 'active', label: '💪 Active', desc: '6-7 days/week' },
-    { value: 'very_active', label: '🔥 Very Active', desc: 'Hard daily' },
+    { value: 'sedentary', label: 'Sedentary', desc: 'Little or no exercise' },
+    { value: 'light', label: 'Light', desc: '1-3 days/week' },
+    { value: 'moderate', label: 'Moderate', desc: '3-5 days/week' },
+    { value: 'active', label: 'Active', desc: '6-7 days/week' },
+    { value: 'very_active', label: 'Very Active', desc: 'Hard daily' },
 ]
 
 const diseases = ['diabetes', 'hypertension', 'thyroid', 'heart_disease', 'pcod']
@@ -24,18 +25,137 @@ export default function Profile() {
     const navigate = useNavigate()
     const fileInputRef = useRef(null)
     const [form, setForm] = useState({
-        age: '', gender: 'male', height_cm: '', weight_kg: '', waist_cm: '',
-        goal: 'maintain', activity_level: 'sedentary', sleep_hours: '',
-        diseases: [], allergies: [], food_preference: 'veg',
+        age: '', gender: 'male', height_cm: '', weight_kg: '', target_weight_kg: '', waist_cm: '',
+        goal: 'maintain', weekly_pace: '0.5', activity_level: 'sedentary', sleep_hours: '',
+        diseases: [], allergies: [], disliked_foods: [], food_preference: 'veg',
+        meals_per_day: 4, regional_preference: 'all',
     })
+    const [heightUnit, setHeightUnit] = useState('cm')
     const [loading, setLoading] = useState(false)
     const [photoLoading, setPhotoLoading] = useState(false)
     const [imgError, setImgError] = useState(false)
+
+    // Account & Safety Controls state
+    const [passwordForm, setPasswordForm] = useState({
+        current_password: '',
+        password: '',
+        password_confirmation: '',
+    })
+    const [passwordLoading, setPasswordLoading] = useState(false)
+    const [showPasswords, setShowPasswords] = useState({ current: false, next: false, confirm: false })
+    const [exportingPdf, setExportingPdf] = useState(false)
+    const [showSafetyModal, setShowSafetyModal] = useState(false)
+    const remindersKey = `metrivita_reminders_${authUser?.id || 'guest'}`
+    const [reminders, setReminders] = useState(() => {
+        try {
+            const saved = localStorage.getItem(`metrivita_reminders_${authUser?.id || 'guest'}`)
+            return saved ? JSON.parse(saved) : { meal: true, hydration: true, workout: false }
+        } catch {
+            return { meal: true, hydration: true, workout: false }
+        }
+    })
+
+    const toggleReminder = (key) => {
+        setReminders(prev => {
+            const next = { ...prev, [key]: !prev[key] }
+            try {
+                localStorage.setItem(remindersKey, JSON.stringify(next))
+            } catch { /* ignore */ }
+            toast.success('Reminder preference saved')
+            return next
+        })
+    }
+
+    const handleChangePassword = async (e) => {
+        e.preventDefault()
+        if (passwordForm.password !== passwordForm.password_confirmation) {
+            toast.error('New passwords do not match.')
+            return
+        }
+        setPasswordLoading(true)
+        try {
+            const { data } = await api.post('/change-password', passwordForm)
+            toast.success(data?.message || 'Password updated successfully.')
+            setPasswordForm({ current_password: '', password: '', password_confirmation: '' })
+        } catch (err) {
+            const errors = err.response?.data?.errors
+            toast.error(errors ? Object.values(errors).flat()[0] : (err.response?.data?.message || 'Could not update password.'))
+        } finally {
+            setPasswordLoading(false)
+        }
+    }
+
+    const handleExportJson = () => {
+        const payload = {
+            exported_at: new Date().toISOString(),
+            user: {
+                name: authUser?.name,
+                email: authUser?.email,
+                role: authUser?.role,
+            },
+            profile: form,
+            metrics: liveMetrics || profile?.metrics || null,
+            summary: summary?.stats || null,
+        }
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `metrivita-health-data-${localToday}.json`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        URL.revokeObjectURL(url)
+        toast.success('Health data exported as JSON')
+    }
+
+    const handleExportPdf = async () => {
+        setExportingPdf(true)
+        try {
+            const res = await api.get(`/report/pdf?date=${localToday}`, { responseType: 'blob' })
+            const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
+            const a = document.createElement('a')
+            a.href = url
+            a.download = `health-report-${localToday}.pdf`
+            document.body.appendChild(a)
+            a.click()
+            a.remove()
+            URL.revokeObjectURL(url)
+            toast.success('PDF health report downloaded')
+        } catch {
+            toast.error('Could not generate PDF report right now.')
+        } finally {
+            setExportingPdf(false)
+        }
+    }
+
+    useEffect(() => {
+        if (!showSafetyModal) return
+        const prevBodyOverflow = document.body.style.overflow
+        const prevHtmlOverflow = document.documentElement.style.overflow
+        document.body.style.overflow = 'hidden'
+        document.documentElement.style.overflow = 'hidden'
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setShowSafetyModal(false)
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => {
+            document.body.style.overflow = prevBodyOverflow
+            document.documentElement.style.overflow = prevHtmlOverflow
+            window.removeEventListener('keydown', onKeyDown)
+        }
+    }, [showSafetyModal])
 
     // Resolve full image URL across mobile, local, and deployed endpoints
     const resolvePhotoUrl = (rawUrl) => {
         if (!rawUrl) return null
         if (rawUrl.startsWith('data:image') || rawUrl.includes('ui-avatars.com')) return rawUrl
+
+        // Rewrite any plain http://.../storage/... URL to relative /storage/... so HTTPS proxy serves it
+        const storageIdx = rawUrl.indexOf('/storage/')
+        if (rawUrl.startsWith('http://') && storageIdx !== -1) {
+            return rawUrl.slice(storageIdx)
+        }
 
         // If pointing to localhost/127.0.0.1 on a deployed site or mobile device, point to live API host
         if (rawUrl.startsWith('http://localhost') || rawUrl.startsWith('http://127.0.0.1')) {
@@ -60,7 +180,8 @@ export default function Profile() {
 
     // Load existing profile via React Query cache
     const { data: profile } = useQuery({
-        queryKey: ['profile'],
+        queryKey: ['profile', authUser?.id],
+        enabled: !!authUser?.id,
         queryFn: async () => {
             const { data } = await api.get(`/profile?date=${localToday}`)
             return data
@@ -69,7 +190,8 @@ export default function Profile() {
     })
 
     const { data: summary } = useQuery({
-        queryKey: ['summary'],
+        queryKey: ['summary', authUser?.id],
+        enabled: !!authUser?.id,
         queryFn: async () => {
             const { data } = await api.get(`/report/summary?date=${localToday}`)
             return data
@@ -85,13 +207,18 @@ export default function Profile() {
                 gender: p.gender ?? 'male',
                 height_cm: p.height_cm ?? '',
                 weight_kg: p.weight_kg ?? '',
+                target_weight_kg: p.target_weight_kg ?? '',
                 waist_cm: p.waist_cm ?? '',
                 goal: p.goal ?? 'maintain',
+                weekly_pace: p.weekly_pace ?? '0.5',
                 activity_level: p.activity_level ?? 'sedentary',
                 sleep_hours: p.sleep_hours ?? '',
                 diseases: p.diseases ?? [],
                 allergies: p.allergies ?? [],
+                disliked_foods: p.disliked_foods ?? [],
                 food_preference: p.food_preference ?? 'veg',
+                meals_per_day: p.meals_per_day ?? 4,
+                regional_preference: p.regional_preference ?? 'all',
             })
         }
     }, [profile])
@@ -100,6 +227,53 @@ export default function Profile() {
     const toggle = (key, val) => setForm(f => ({
         ...f, [key]: f[key].includes(val) ? f[key].filter(x => x !== val) : [...f[key], val]
     }))
+
+    const heightFeetInches = useMemo(() => {
+        const cm = parseFloat(form.height_cm)
+        if (!cm || cm <= 0) return { ft: '', inch: '' }
+        const totalInches = Math.round(cm / 2.54)
+        return { ft: Math.floor(totalInches / 12), inch: totalInches % 12 }
+    }, [form.height_cm])
+
+    const handleFeetInchChange = (nextFt, nextIn) => {
+        const ft = parseInt(nextFt || 0, 10)
+        const inch = parseInt(nextIn || 0, 10)
+        if (!ft && !inch) {
+            set('height_cm', '')
+            return
+        }
+        set('height_cm', Math.round(((ft * 12) + inch) * 2.54))
+    }
+
+    const liveMetrics = useMemo(() => {
+        const age = parseFloat(form.age)
+        const h = parseFloat(form.height_cm)
+        const w = parseFloat(form.weight_kg)
+        if (!age || !h || !w || h < 50 || w < 10) return null
+
+        const hm = h / 100
+        const bmi = +(w / (hm * hm)).toFixed(1)
+        const bmiLabel = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Overweight' : 'Obese'
+
+        const bmrBase = (10 * w) + (6.25 * h) - (5 * age)
+        const bmr = Math.round(form.gender === 'female' ? bmrBase - 161 : bmrBase + 5)
+
+        const multMap = { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725, very_active: 1.9 }
+        const tdee = Math.round(bmr * (multMap[form.activity_level] || 1.2))
+
+        let target = tdee
+        if (form.goal === 'lose') {
+            const delta = form.weekly_pace === '0.25' ? 275 : (form.weekly_pace === '0.75' ? 700 : 500)
+            const floor = form.gender === 'female' ? 1200 : 1500
+            target = Math.max(floor, tdee - delta)
+        } else if (form.goal === 'gain') {
+            const delta = form.weekly_pace === '0.25' ? 250 : (form.weekly_pace === '0.75' ? 550 : 400)
+            target = tdee + delta
+        }
+
+        const water = +(w * 0.033).toFixed(2)
+        return { bmi, bmiLabel, bmr, tdee, target, water }
+    }, [form.age, form.height_cm, form.weight_kg, form.gender, form.activity_level, form.goal, form.weekly_pace])
 
     async function handlePhotoUpload(e) {
         const file = e.target.files?.[0]
@@ -183,126 +357,120 @@ export default function Profile() {
     const resolvedPhoto = resolvePhotoUrl(authUser?.profile_photo_url || authUser?.profile_photo_path)
     const hasCustomPhoto = Boolean(authUser?.profile_photo_path || (resolvedPhoto && !resolvedPhoto.includes('ui-avatars.com')))
 
+    useEffect(() => {
+        setImgError(false)
+    }, [resolvedPhoto])
+    const userInitials = (authUser?.name || '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(part => part[0].toUpperCase())
+        .slice(0, 2)
+        .join('')
+
+    const displayBmi = liveMetrics?.bmi ?? (profile?.bmi ? Number(profile.bmi) : null)
+    const displayTarget = liveMetrics?.target ?? (profile?.calories_target ? Math.round(profile.calories_target) : null)
+    const bmiStatus = displayBmi === null
+        ? { label: 'Pending', pillClass: 'bg-[#EEF5F1] text-[#647D71] border-[#DCE8E1] dark:bg-[#14271F] dark:text-[#678578] dark:border-[#1B332A]' }
+        : displayBmi < 18.5
+            ? { label: 'Underweight', pillClass: 'bg-blue-50 text-[#2563EB] border-[#2563EB]/25 dark:bg-[#10263b] dark:text-[#60A5FA] dark:border-[#60A5FA]/30' }
+            : displayBmi < 25
+                ? { label: 'Normal', pillClass: 'bg-[#DDF5E8] text-[#047857] border-[#047857]/25 dark:bg-[#11382B] dark:text-[#34D399] dark:border-[#34D399]/30' }
+                : displayBmi < 30
+                    ? { label: 'Overweight', pillClass: 'bg-[#FEF3C7] text-[#B45309] border-[#B45309]/25 dark:bg-[#32280E] dark:text-[#FBBF24] dark:border-[#FBBF24]/30' }
+                    : { label: 'Obese', pillClass: 'bg-rose-50 text-[#DC2626] border-[#DC2626]/25 dark:bg-[#2c1215] dark:text-[#F87171] dark:border-[#F87171]/30' }
+    const bmiMarkerPct = displayBmi !== null ? Math.min(96, Math.max(4, ((displayBmi - 15) / 20) * 100)) : 0
+
+    const completenessFields = [form.age, form.gender, form.sleep_hours, form.height_cm, form.weight_kg, form.target_weight_kg, form.waist_cm, form.goal, form.food_preference, form.activity_level]
+    const completenessPct = Math.round((completenessFields.filter(v => v !== '' && v !== null && v !== undefined).length / completenessFields.length) * 100)
+
+    const goalSummaryLabel = form.goal === 'lose' ? 'Lose weight' : form.goal === 'gain' ? 'Gain muscle' : 'Maintain weight'
+    const activitySummaryLabel = activityLevels.find(a => a.value === form.activity_level)?.label || 'Sedentary'
+
     return (
         <div className="space-y-6 w-full pb-10 animate-fade-in">
-            <div className="page-header flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div className="flex items-center gap-6">
-                    <div className="relative group">
-                        <div className="w-24 h-24 rounded-3xl overflow-hidden shadow-lg border-2 border-white dark:border-white/10 ring-4 ring-green-50 dark:ring-green-900/20 bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center relative">
-                            {resolvedPhoto && !imgError ? (
-                                <img
-                                    src={resolvedPhoto}
-                                    alt={authUser?.name || 'Profile'}
-                                    onError={() => setImgError(true)}
-                                    className="w-full h-full object-cover rounded-3xl"
-                                />
-                            ) : (
-                                <div className="w-full h-full rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white flex items-center justify-center font-bold text-3xl font-outfit shadow-inner">
-                                    {authUser?.name ? authUser.name.charAt(0).toUpperCase() : <UserIcon className="w-10 h-10 text-white" />}
-                                </div>
-                            )}
-                            {photoLoading && (
-                                <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center rounded-3xl">
-                                    <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Action Buttons */}
-                        <div className="absolute -bottom-2 -right-2 flex items-center gap-1.5">
-                            <label
-                                title="Upload new photo"
-                                className="p-2 bg-gradient-to-br from-[#2d6a4f] to-[#1b4332] text-white rounded-xl shadow-lg border-2 border-white dark:border-[#081c15] cursor-pointer hover:scale-110 active:scale-95 transition-all flex items-center justify-center"
-                            >
-                                <Camera className="w-4 h-4" />
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    className="hidden"
-                                    accept="image/jpeg,image/png,image/webp,image/gif"
-                                    onChange={handlePhotoUpload}
-                                    disabled={photoLoading || loading}
-                                />
-                            </label>
-
-                            {hasCustomPhoto && (
-                                <button
-                                    type="button"
-                                    onClick={handlePhotoDelete}
-                                    disabled={photoLoading || loading}
-                                    title="Remove custom photo"
-                                    className="p-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-lg border-2 border-white dark:border-[#081c15] cursor-pointer hover:scale-110 active:scale-95 transition-all flex items-center justify-center"
-                                >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                            )}
-                        </div>
-                    </div>
-
-                    <div>
-                        <h1 className="page-title">My Health Profile</h1>
-                        <p className="page-subtitle">Personalize your avatar, metrics, calorie targets, and dietary preferences</p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Gamification Badges */}
-            <div className="card">
-                <h2 className="font-semibold text-slate-800 dark:text-white/90 mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-black text-slate-900 dark:text-white text-base">🏆 Achievements & Badges</span>
-                    <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 px-3 py-1 rounded-full border border-amber-200 dark:border-amber-800/60 shadow-xs">
-                            <span className="text-base">🔥</span>
-                            <span className="font-black text-amber-700 dark:text-amber-300 text-xs sm:text-sm">
-                                {Number(summary?.stats?.current_streak ?? summary?.stats?.streak ?? profile?.metrics?.current_streak ?? profile?.metrics?.streak ?? authUser?.current_streak ?? authUser?.streak ?? 0)} Day Streak
+            {/* Header */}
+            <div className="page-header flex items-center gap-4 sm:gap-5">
+                <div className="relative shrink-0">
+                    <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full overflow-hidden border-2 border-[#047857] dark:border-[#34D399] bg-[#DDF5E8] dark:bg-[#11382B] flex items-center justify-center relative">
+                        {resolvedPhoto && !imgError ? (
+                            <img
+                                src={resolvedPhoto}
+                                alt={authUser?.name || 'Profile'}
+                                onError={() => setImgError(true)}
+                                className="w-full h-full object-cover rounded-full"
+                            />
+                        ) : (
+                            <span className="text-[#047857] dark:text-[#34D399] font-bold text-xl sm:text-2xl font-outfit tracking-tight">
+                                {userInitials || <UserIcon className="w-7 h-7" />}
                             </span>
-                        </div>
-                        <div className="flex items-center gap-1.5 bg-amber-500/10 dark:bg-amber-500/15 px-3 py-1 rounded-full border border-amber-500/30 shadow-xs">
-                            <span className="text-base">👑</span>
-                            <span className="font-bold text-amber-800 dark:text-amber-200 text-xs sm:text-sm">
-                                Best: {Math.max(
-                                    Number(summary?.stats?.current_streak ?? summary?.stats?.streak ?? profile?.metrics?.current_streak ?? profile?.metrics?.streak ?? 0),
-                                    Number(summary?.stats?.longest_streak ?? profile?.metrics?.longest_streak ?? authUser?.longest_streak ?? 0)
-                                )}d
-                            </span>
-                        </div>
-                    </div>
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                    {[
-                        { name: 'Starter Streak', days: 7, icon: '🥉', desc: '7 consecutive days active' },
-                        { name: 'Consistency Master', days: 14, icon: '🥈', desc: '14 days of dedicated tracking' },
-                        { name: 'Nutrition Legend', days: 30, icon: '🥇', desc: '30 days streak perfection!' },
-                    ].map(b => {
-                        const currentStreak = Number(summary?.stats?.current_streak ?? summary?.stats?.streak ?? profile?.metrics?.current_streak ?? profile?.metrics?.streak ?? authUser?.current_streak ?? authUser?.streak ?? 0);
-                        const longestStreak = Math.max(currentStreak, Number(summary?.stats?.longest_streak ?? profile?.metrics?.longest_streak ?? authUser?.longest_streak ?? currentStreak));
-                        const earnedBadges = summary?.badges || [];
-                        const achieved = longestStreak >= b.days || currentStreak >= b.days || earnedBadges.some(eb => eb.badge_type === `streak_${b.days}`);
-                        const daysLeft = Math.max(0, b.days - currentStreak);
-                        return (
-                            <div key={b.days} className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all ${achieved ? 'border-amber-400 bg-amber-50/70 dark:bg-amber-950/30 shadow-sm' : 'border-slate-100 dark:border-gray-800 bg-slate-50 dark:bg-gray-800/40 opacity-75'}`}>
-                                <span className="text-3xl mb-2 filter drop-shadow-md">{b.icon}</span>
-                                <h4 className={`text-xs sm:text-sm font-bold text-center ${achieved ? 'text-amber-900 dark:text-amber-200' : 'text-slate-700 dark:text-gray-300'}`}>{b.name}</h4>
-                                <p className="text-[11px] text-center text-slate-500 dark:text-gray-400 mt-0.5">{b.desc}</p>
-                                {!achieved && <span className="text-[10px] font-semibold text-slate-500 dark:text-gray-400 mt-2 bg-slate-200 dark:bg-gray-700 px-2 py-0.5 rounded-full">{daysLeft} days left</span>}
-                                {achieved && <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 mt-2 bg-amber-200/80 dark:bg-amber-900/60 px-2.5 py-0.5 rounded-full">UNLOCKED 🎉</span>}
+                        )}
+                        {photoLoading && (
+                            <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center rounded-full">
+                                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                             </div>
-                        )
-                    })}
+                        )}
+                    </div>
+
+                    <div className="absolute -bottom-1 -right-1 flex items-center gap-1">
+                        <label
+                            title="Upload new photo"
+                            className="w-7 h-7 rounded-full bg-[#047857] dark:bg-[#34D399] text-white dark:text-[#04130D] border-2 border-[#F4F9F6] dark:border-[#060E0B] cursor-pointer hover:scale-110 active:scale-95 transition-all flex items-center justify-center shadow-sm"
+                        >
+                            <Camera className="w-3.5 h-3.5" />
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                className="hidden"
+                                accept="image/jpeg,image/png,image/webp,image/gif"
+                                onChange={handlePhotoUpload}
+                                disabled={photoLoading || loading}
+                            />
+                        </label>
+
+                        {hasCustomPhoto && (
+                            <button
+                                type="button"
+                                onClick={handlePhotoDelete}
+                                disabled={photoLoading || loading}
+                                title="Remove custom photo"
+                                className="w-7 h-7 rounded-full bg-[#DC2626] dark:bg-[#F87171] text-white dark:text-[#04130D] border-2 border-[#F4F9F6] dark:border-[#060E0B] cursor-pointer hover:scale-110 active:scale-95 transition-all flex items-center justify-center shadow-sm"
+                            >
+                                <Trash2 className="w-3 h-3" />
+                            </button>
+                        )}
+                    </div>
+                </div>
+
+                <div>
+                    <h1 className="page-title">My Health Profile</h1>
+                    <p className="page-subtitle">Body metrics, calorie targets, and food preferences</p>
                 </div>
             </div>
 
-            {/* Form */}
-            <div className="card">
-                <form onSubmit={handleSubmit} className="space-y-6">
-                    {/* Basic Info */}
-                    <div>
-                        <h3 className="font-bold text-slate-900 dark:text-white/90 mb-3">Basic Information</h3>
-                        <div className="grid md:grid-cols-3 gap-4">
+            {/* 2-Column Profile Form */}
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Left Column (8 cols) */}
+                <div className="lg:col-span-8 space-y-5 min-w-0">
+                    {/* Basic Information */}
+                    <div className="card space-y-4">
+                        <h3 className="font-bold text-[#0B1F17] dark:text-[#ECF7F1] text-base">Basic information</h3>
+                        <div className="grid sm:grid-cols-3 gap-4">
                             <div>
-                                <label className="input-label">Age</label>
-                                <input type="number" value={form.age} onChange={e => set('age', e.target.value)}
-                                    className="input-field" placeholder="e.g. 25" min="1" max="120" required />
+                                <label className="input-label normal-case tracking-normal ml-0 font-medium">Age</label>
+                                <div className="relative">
+                                    <input
+                                        type="number"
+                                        value={form.age}
+                                        onChange={e => set('age', e.target.value)}
+                                        className="input-field pr-11 tabular-nums"
+                                        placeholder="22"
+                                        min="1"
+                                        max="120"
+                                        required
+                                    />
+                                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#647D71] dark:text-[#678578] pointer-events-none">yrs</span>
+                                </div>
                             </div>
                             <div>
                                 <CustomSelect
@@ -310,140 +478,619 @@ export default function Profile() {
                                     value={form.gender}
                                     onChange={val => set('gender', val)}
                                     options={[
-                                        { value: 'male', label: 'Male', icon: '👨' },
-                                        { value: 'female', label: 'Female', icon: '👩' },
-                                        { value: 'other', label: 'Other', icon: '⚧' },
+                                        { value: 'male', label: 'Male' },
+                                        { value: 'female', label: 'Female' },
+                                        { value: 'other', label: 'Other' },
                                     ]}
                                 />
                             </div>
                             <div>
-                                <label className="input-label">Sleep Hours (Daily)</label>
-                                <input type="number" value={form.sleep_hours} onChange={e => set('sleep_hours', e.target.value)}
-                                    className="input-field" placeholder="e.g. 7.5 hrs" min="0" max="24" step="0.5" required />
+                                <label className="input-label normal-case tracking-normal ml-0 font-medium">Sleep hours (daily)</label>
+                                <div className="relative">
+                                    <input
+                                        type="number"
+                                        value={form.sleep_hours}
+                                        onChange={e => set('sleep_hours', e.target.value)}
+                                        className="input-field pr-11 tabular-nums"
+                                        placeholder="7.0"
+                                        min="0"
+                                        max="24"
+                                        step="0.5"
+                                        required
+                                    />
+                                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#647D71] dark:text-[#678578] pointer-events-none">hrs</span>
+                                </div>
                             </div>
                         </div>
                     </div>
 
                     {/* Body Metrics */}
-                    <div>
-                        <h3 className="font-bold text-slate-900 dark:text-white/90 mb-3">Body Metrics</h3>
-                        <div className="grid md:grid-cols-3 gap-4">
-                            <div>
-                                <label className="input-label">Height (cm)</label>
-                                <input type="number" value={form.height_cm} onChange={e => set('height_cm', e.target.value)}
-                                    className="input-field" placeholder="e.g. 175 cm" required />
+                    <div className="card space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="font-bold text-[#0B1F17] dark:text-[#ECF7F1] text-base">Body metrics</h3>
+                            <div className="inline-flex rounded-lg bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] p-0.5 text-xs font-semibold">
+                                <button
+                                    type="button"
+                                    onClick={() => setHeightUnit('cm')}
+                                    className={`px-3 py-1 rounded-md transition-all ${heightUnit === 'cm' ? 'bg-[#047857] text-white dark:bg-[#34D399] dark:text-[#04130D] font-bold' : 'text-[#4B6358] dark:text-[#93AFA2]'}`}
+                                >
+                                    Metric
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setHeightUnit('ft')}
+                                    className={`px-3 py-1 rounded-md transition-all ${heightUnit === 'ft' ? 'bg-[#047857] text-white dark:bg-[#34D399] dark:text-[#04130D] font-bold' : 'text-[#4B6358] dark:text-[#93AFA2]'}`}
+                                >
+                                    Imperial
+                                </button>
                             </div>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-4">
                             <div>
-                                <label className="input-label">Weight (kg)</label>
-                                <input type="number" value={form.weight_kg} onChange={e => set('weight_kg', e.target.value)}
-                                    className="input-field" placeholder="e.g. 70 kg" required />
+                                <label className="input-label normal-case tracking-normal ml-0 font-medium">Height</label>
+                                {heightUnit === 'cm' ? (
+                                    <div className="relative">
+                                        <input
+                                            type="number"
+                                            value={form.height_cm}
+                                            onChange={e => set('height_cm', e.target.value)}
+                                            className="input-field pr-11 tabular-nums"
+                                            placeholder="170.00"
+                                            required
+                                        />
+                                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#647D71] dark:text-[#678578] pointer-events-none">cm</span>
+                                    </div>
+                                ) : (
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div className="relative">
+                                            <input
+                                                type="number"
+                                                min="2"
+                                                max="8"
+                                                value={heightFeetInches.ft}
+                                                onChange={e => handleFeetInchChange(e.target.value, heightFeetInches.inch)}
+                                                className="input-field pr-9 tabular-nums"
+                                                placeholder="5"
+                                                aria-label="Height feet"
+                                            />
+                                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#647D71] dark:text-[#678578] pointer-events-none">ft</span>
+                                        </div>
+                                        <div className="relative">
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                max="11"
+                                                value={heightFeetInches.inch}
+                                                onChange={e => handleFeetInchChange(heightFeetInches.ft, e.target.value)}
+                                                className="input-field pr-9 tabular-nums"
+                                                placeholder="7"
+                                                aria-label="Height inches"
+                                            />
+                                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#647D71] dark:text-[#678578] pointer-events-none">in</span>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
+
                             <div>
-                                <label className="input-label">Waist (cm)</label>
-                                <input type="number" value={form.waist_cm} onChange={e => set('waist_cm', e.target.value)}
-                                    className="input-field" placeholder="e.g. 82 cm" required />
+                                <label className="input-label normal-case tracking-normal ml-0 font-medium">Current weight</label>
+                                <div className="relative">
+                                    <input
+                                        type="number"
+                                        step="0.1"
+                                        value={form.weight_kg}
+                                        onChange={e => set('weight_kg', e.target.value)}
+                                        className="input-field pr-11 tabular-nums"
+                                        placeholder="55.00"
+                                        required
+                                    />
+                                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#647D71] dark:text-[#678578] pointer-events-none">kg</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="input-label normal-case tracking-normal ml-0 font-medium">Target weight</label>
+                                <div className="relative">
+                                    <input
+                                        type="number"
+                                        step="0.1"
+                                        min="20"
+                                        max="300"
+                                        value={form.target_weight_kg}
+                                        onChange={e => set('target_weight_kg', e.target.value)}
+                                        className="input-field pr-11 tabular-nums"
+                                        placeholder="e.g. 65"
+                                    />
+                                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#647D71] dark:text-[#678578] pointer-events-none">kg</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="input-label normal-case tracking-normal ml-0 font-medium">Waist</label>
+                                <div className="relative">
+                                    <input
+                                        type="number"
+                                        value={form.waist_cm}
+                                        onChange={e => set('waist_cm', e.target.value)}
+                                        className="input-field pr-11 tabular-nums"
+                                        placeholder="e.g. 82"
+                                        required
+                                    />
+                                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#647D71] dark:text-[#678578] pointer-events-none">cm</span>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    {/* Goals */}
-                    <div>
-                        <h3 className="font-bold text-slate-900 dark:text-white/90 mb-3">Goal & Activity</h3>
-                        <div className="grid md:grid-cols-2 gap-4">
-                            <div>
-                                <label className="input-label">Primary Goal</label>
-                                <div className="flex gap-2 mt-1">
-                                    {[['lose', '⬇️ Lose Weight'], ['maintain', '✅ Maintain'], ['gain', '⬆️ Gain Muscle']].map(([v, l]) => (
-                                        <button type="button" key={v} onClick={() => set('goal', v)}
-                                            className={`flex-1 py-2.5 text-xs font-bold rounded-xl border-2 transition-all
-                        ${form.goal === v
-                                                    ? 'border-emerald-600 bg-emerald-600 text-white shadow-md shadow-emerald-700/20'
-                                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-white/50 hover:border-emerald-500/40 dark:hover:border-white/20'}`}>
-                                            {l}
+                    {/* Goal & Activity */}
+                    <div className="card space-y-5">
+                        <h3 className="font-bold text-[#0B1F17] dark:text-[#ECF7F1] text-base">Goal &amp; activity</h3>
+
+                        <div className="space-y-2">
+                            <label className="input-label normal-case tracking-normal ml-0 font-medium">Primary goal</label>
+                            <div className="grid sm:grid-cols-3 gap-2.5">
+                                {[
+                                    ['lose', 'Lose weight', 'Calorie deficit'],
+                                    ['maintain', 'Maintain', 'Hold current weight'],
+                                    ['gain', 'Gain muscle', 'Calorie surplus'],
+                                ].map(([v, title, sub]) => {
+                                    const active = form.goal === v
+                                    return (
+                                        <button
+                                            type="button"
+                                            key={v}
+                                            onClick={() => set('goal', v)}
+                                            className={`p-3.5 rounded-xl border text-left transition-all ${
+                                                active
+                                                    ? 'bg-[#DDF5E8] border-[#047857] dark:bg-[#11382B] dark:border-[#34D399]'
+                                                    : 'bg-[#EEF5F1] border-[#DCE8E1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
+                                            }`}
+                                        >
+                                            <p className={`text-sm font-bold ${active ? 'text-[#047857] dark:text-[#34D399]' : 'text-[#0B1F17] dark:text-[#ECF7F1]'}`}>{title}</p>
+                                            <p className={`text-xs mt-0.5 ${active ? 'text-[#4B6358] dark:text-[#93AFA2]' : 'text-[#647D71] dark:text-[#678578]'}`}>{sub}</p>
                                         </button>
-                                    ))}
+                                    )
+                                })}
+                            </div>
+                        </div>
+
+                        {form.goal !== 'maintain' && (
+                            <div className="space-y-2">
+                                <label className="input-label normal-case tracking-normal ml-0 font-medium">Weekly pace</label>
+                                <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2.5">
+                                    {[
+                                        ['0.25', '0.25 kg/wk', 'Gentle'],
+                                        ['0.5', '0.5 kg/wk', 'Balanced'],
+                                        ['0.75', '0.75 kg/wk', 'Fast'],
+                                    ].map(([val, lbl, sub]) => {
+                                        const active = form.weekly_pace === val
+                                        return (
+                                            <button
+                                                type="button"
+                                                key={val}
+                                                onClick={() => set('weekly_pace', val)}
+                                                className={`p-2.5 rounded-xl border text-center transition-all ${
+                                                    active
+                                                        ? 'bg-[#DDF5E8] border-[#047857] dark:bg-[#11382B] dark:border-[#34D399]'
+                                                        : 'bg-[#EEF5F1] border-[#DCE8E1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
+                                                }`}
+                                            >
+                                                <p className={`text-xs font-bold tabular-nums ${active ? 'text-[#047857] dark:text-[#34D399]' : 'text-[#0B1F17] dark:text-[#ECF7F1]'}`}>{lbl}</p>
+                                                <p className="text-[11px] text-[#647D71] dark:text-[#678578]">{sub}</p>
+                                            </button>
+                                        )
+                                    })}
                                 </div>
                             </div>
-                            <div>
-                                <label className="input-label">Food Preference</label>
-                                <div className="flex flex-wrap gap-2 mt-1">
-                                    {['veg', 'non-veg', 'vegan', 'jain', 'keto', 'paleo'].map(v => (
+                        )}
+
+                        <div className="space-y-2">
+                            <label className="input-label normal-case tracking-normal ml-0 font-medium">Food preference</label>
+                            <div className="flex flex-wrap gap-2">
+                                {[
+                                    ['veg', 'Veg'],
+                                    ['non-veg', 'Non-Veg'],
+                                    ['vegan', 'Vegan'],
+                                    ['jain', 'Jain'],
+                                    ['keto', 'Keto'],
+                                    ['paleo', 'Paleo'],
+                                ].map(([v, label]) => {
+                                    const active = form.food_preference === v
+                                    const locked = ['keto', 'paleo'].includes(v) && !isPremium
+                                    return (
                                         <button
                                             type="button"
                                             key={v}
                                             onClick={() => set('food_preference', v)}
-                                            className={`px-3 py-2 text-[10px] font-bold rounded-xl border-2 capitalize transition-all relative overflow-hidden
-                                                ${form.food_preference === v
-                                                    ? 'border-emerald-600 bg-emerald-600 text-white shadow-md shadow-emerald-700/20'
-                                                    : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-white/50 hover:border-emerald-500/40 dark:hover:border-white/20'}
-                                                ${['keto', 'paleo'].includes(v) && !isPremium ? 'opacity-70' : ''}`}
+                                            className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all inline-flex items-center gap-1.5 ${
+                                                active
+                                                    ? 'bg-[#DDF5E8] border-[#047857] text-[#047857] dark:bg-[#11382B] dark:border-[#34D399] dark:text-[#34D399]'
+                                                    : 'bg-[#EEF5F1] border-[#DCE8E1] text-[#4B6358] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#93AFA2] dark:hover:border-[#34D399]/40'
+                                            } ${locked ? 'opacity-80' : ''}`}
                                         >
-                                            {v}
-                                            {['keto', 'paleo'].includes(v) && !isPremium && (
-                                                <div className="absolute top-0 right-0 p-0.5 bg-amber-500 text-white rounded-bl-lg">
-                                                    <svg className="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" /></svg>
-                                                </div>
-                                            )}
+                                            {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                            <span>{label}</span>
+                                            {locked && <Lock className="w-3 h-3 text-[#B45309] dark:text-[#FBBF24] shrink-0" />}
                                         </button>
-                                    ))}
-                                </div>
+                                    )
+                                })}
                             </div>
                         </div>
 
-                        <div className="mt-4">
-                            <label className="input-label mb-2">Activity Level</label>
-                            <div className="grid md:grid-cols-5 gap-2">
-                                {activityLevels.map(al => (
-                                    <button type="button" key={al.value} onClick={() => set('activity_level', al.value)}
-                                        className={`p-3 rounded-xl border-2 text-center transition-all
-                      ${form.activity_level === al.value
-                                                ? 'border-emerald-600 bg-emerald-600 shadow-md shadow-emerald-700/20 text-white'
-                                                : 'border-slate-200 dark:border-white/10 hover:border-emerald-500/40 dark:hover:border-white/20'}`}>
-                                        <p className={`text-sm font-bold ${form.activity_level === al.value ? 'text-white' : 'text-slate-800 dark:text-white/80'}`}>{al.label}</p>
-                                        <p className={`text-xs mt-0.5 ${form.activity_level === al.value ? 'text-white/80' : 'text-slate-400 dark:text-white/40'}`}>{al.desc}</p>
-                                    </button>
-                                ))}
+                        <div className="space-y-2">
+                            <label className="input-label normal-case tracking-normal ml-0 font-medium">Activity level</label>
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                                {activityLevels.map((al, idx) => {
+                                    const active = form.activity_level === al.value
+                                    return (
+                                        <button
+                                            type="button"
+                                            key={al.value}
+                                            onClick={() => set('activity_level', al.value)}
+                                            className={`min-h-[54px] p-3 rounded-xl border text-left transition-all ${
+                                                idx === activityLevels.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                                            } ${
+                                                active
+                                                    ? 'bg-[#DDF5E8] border-[#047857] dark:bg-[#11382B] dark:border-[#34D399]'
+                                                    : 'bg-[#EEF5F1] border-[#DCE8E1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
+                                            }`}
+                                        >
+                                            <p className={`text-xs font-bold ${active ? 'text-[#047857] dark:text-[#34D399]' : 'text-[#0B1F17] dark:text-[#ECF7F1]'}`}>{al.label}</p>
+                                            <p className={`text-[11px] mt-0.5 ${active ? 'text-[#4B6358] dark:text-[#93AFA2]' : 'text-[#647D71] dark:text-[#678578]'}`}>{al.desc}</p>
+                                        </button>
+                                    )
+                                })}
                             </div>
                         </div>
                     </div>
+                </div>
 
-                    {/* Diseases */}
-                    <div>
-                        <h3 className="font-semibold text-gray-800 dark:text-white/90 mb-2">Medical Conditions <span className="font-normal text-gray-400 dark:text-gray-500">(optional)</span></h3>
+                {/* Right Column (4 cols) */}
+                <div className="lg:col-span-4 space-y-5 min-w-0">
+                    {/* Your Numbers / Live Preview */}
+                    <div className="card space-y-4">
+                        <div className="flex items-center justify-between gap-2">
+                            <h3 className="font-bold text-[#0B1F17] dark:text-[#ECF7F1] text-base">Your numbers</h3>
+                            <span className="text-xs text-[#647D71] dark:text-[#678578]">Live preview</span>
+                        </div>
+
+                        <div className="space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#4B6358] dark:text-[#93AFA2]">
+                                    Body Mass Index
+                                </span>
+                                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${bmiStatus.pillClass}`}>
+                                    {bmiStatus.label}
+                                </span>
+                            </div>
+
+                            <div className="text-3xl font-bold text-[#0B1F17] dark:text-[#ECF7F1] tabular-nums leading-none">
+                                {displayBmi !== null ? displayBmi.toFixed(2) : '—'}
+                            </div>
+
+                            <div className="relative py-1">
+                                <div className="grid grid-cols-4 gap-1 h-1.5 rounded-full overflow-hidden">
+                                    <div className="bg-[#2563EB] dark:bg-[#60A5FA] rounded-l-full" />
+                                    <div className="bg-[#059669] dark:bg-[#34D399]" />
+                                    <div className="bg-[#D97706] dark:bg-[#FBBF24]" />
+                                    <div className="bg-[#DC2626] dark:bg-[#F87171] rounded-r-full" />
+                                </div>
+                                {displayBmi !== null && (
+                                    <span
+                                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-3.5 rounded-full bg-white border-2 border-[#0B1F17] dark:border-[#0E1B16] shadow-sm"
+                                        style={{ left: `${bmiMarkerPct}%` }}
+                                    />
+                                )}
+                            </div>
+                            <p className="text-xs text-[#647D71] dark:text-[#678578]">
+                                Healthy range 18.5 – 24.9
+                            </p>
+                        </div>
+
+                        <div className="pt-4 border-t border-[#DCE8E1] dark:border-[#1B332A] space-y-1.5">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#4B6358] dark:text-[#93AFA2]">
+                                Daily Calorie Target
+                            </p>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-3xl font-bold text-[#047857] dark:text-[#34D399] tabular-nums leading-none">
+                                    {displayTarget ? displayTarget.toLocaleString() : '—'}
+                                </span>
+                                <span className="text-xs text-[#647D71] dark:text-[#678578]">kcal / day</span>
+                            </div>
+                            <p className="text-xs text-[#647D71] dark:text-[#678578]">
+                                {goalSummaryLabel} · {activitySummaryLabel}
+                            </p>
+                        </div>
+
+                        <div className="pt-2 space-y-2">
+                            <div className="flex items-center justify-between text-xs">
+                                <span className="font-semibold text-[#0B1F17] dark:text-[#ECF7F1]">Profile completeness</span>
+                                <span className="font-bold text-[#047857] dark:text-[#34D399] tabular-nums">{completenessPct}%</span>
+                            </div>
+                            <div className="h-1.5 w-full rounded-full bg-[#EEF5F1] dark:bg-[#14271F] overflow-hidden">
+                                <div
+                                    className="h-full rounded-full bg-[#047857] dark:bg-[#34D399] transition-all duration-300"
+                                    style={{ width: `${completenessPct}%` }}
+                                />
+                            </div>
+                            <p className="text-xs text-[#647D71] dark:text-[#678578] leading-relaxed">
+                                {completenessPct < 100
+                                    ? 'Add target weight and waist for sharper recommendations'
+                                    : 'All core body metrics completed for accurate recommendations'}
+                            </p>
+                        </div>
+
+                        <button type="submit" disabled={loading} className="btn-primary w-full">
+                            {loading ? 'Saving...' : 'Save & calculate metrics'}
+                        </button>
+                    </div>
+
+                    {/* Medical Conditions */}
+                    <div className="card space-y-3">
+                        <div className="flex items-center gap-2">
+                            <h3 className="font-bold text-[#0B1F17] dark:text-[#ECF7F1] text-base">Medical conditions</h3>
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#EEF5F1] text-[#647D71] border border-[#DCE8E1] dark:bg-[#14271F] dark:text-[#678578] dark:border-[#1B332A]">
+                                Optional
+                            </span>
+                        </div>
                         <div className="flex flex-wrap gap-2">
-                            {diseases.map(d => (
-                                <button type="button" key={d} onClick={() => toggle('diseases', d)}
-                                    className={`px-4 py-2 rounded-2xl text-xs font-bold border-2 capitalize transition-all
-                    ${form.diseases.includes(d)
-                                            ? 'bg-rose-500 border-rose-500 text-white shadow-md shadow-rose-500/20'
-                                            : 'border-gray-200 dark:border-white/10 text-gray-500 dark:text-white/50 hover:border-rose-300 dark:hover:border-rose-800 hover:text-rose-600 dark:hover:text-rose-400'}`}>
-                                    {d.replace('_', ' ')}
-                                </button>
-                            ))}
+                            {diseases.map(d => {
+                                const active = form.diseases.includes(d)
+                                return (
+                                    <button
+                                        type="button"
+                                        key={d}
+                                        onClick={() => toggle('diseases', d)}
+                                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold border capitalize transition-all ${
+                                            active
+                                                ? 'bg-rose-50 border-[#DC2626] text-[#DC2626] dark:bg-[#2c1215] dark:border-[#F87171] dark:text-[#F87171]'
+                                                : 'bg-[#EEF5F1] border-[#DCE8E1] text-[#4B6358] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#93AFA2] dark:hover:border-[#F87171]/50'
+                                        }`}
+                                    >
+                                        {d === 'pcod' ? 'PCOD' : d.replace('_', ' ')}
+                                    </button>
+                                )
+                            })}
                         </div>
                     </div>
 
                     {/* Allergies */}
-                    <div>
-                        <h3 className="font-semibold text-gray-800 dark:text-white/90 mb-2">Allergies <span className="font-normal text-gray-400 dark:text-gray-500">(optional)</span></h3>
+                    <div className="card space-y-3">
+                        <div className="flex items-center gap-2">
+                            <h3 className="font-bold text-[#0B1F17] dark:text-[#ECF7F1] text-base">Allergies</h3>
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#EEF5F1] text-[#647D71] border border-[#DCE8E1] dark:bg-[#14271F] dark:text-[#678578] dark:border-[#1B332A]">
+                                Optional
+                            </span>
+                        </div>
                         <div className="flex flex-wrap gap-2">
-                            {allergyOpts.map(a => (
-                                <button type="button" key={a} onClick={() => toggle('allergies', a)}
-                                    className={`px-4 py-2 rounded-2xl text-xs font-bold border-2 capitalize transition-all
-                    ${form.allergies.includes(a)
-                                            ? 'bg-amber-500 border-amber-500 text-white shadow-md shadow-amber-500/20'
-                                            : 'border-gray-200 dark:border-white/10 text-gray-500 dark:text-white/50 hover:border-amber-300 dark:hover:border-amber-800 hover:text-amber-600 dark:hover:text-amber-400'}`}>
-                                    {a}
-                                </button>
-                            ))}
+                            {allergyOpts.map(a => {
+                                const active = form.allergies.includes(a)
+                                return (
+                                    <button
+                                        type="button"
+                                        key={a}
+                                        onClick={() => toggle('allergies', a)}
+                                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold border capitalize transition-all ${
+                                            active
+                                                ? 'bg-[#FEF3C7] border-[#B45309] text-[#B45309] dark:bg-[#32280E] dark:border-[#FBBF24] dark:text-[#FBBF24]'
+                                                : 'bg-[#EEF5F1] border-[#DCE8E1] text-[#4B6358] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#93AFA2] dark:hover:border-[#FBBF24]/50'
+                                        }`}
+                                    >
+                                        {a}
+                                    </button>
+                                )
+                            })}
                         </div>
                     </div>
+                </div>
+            </form>
 
-                    <button type="submit" disabled={loading} className="btn-primary w-full md:w-auto px-10">
-                        {loading ? 'Saving...' : 'Save & Calculate Metrics 🧬'}
-                    </button>
-                </form>
+            {/* Account & Safety Controls Trigger */}
+            <div className="card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+                    <div>
+                        <h3 className="font-bold text-slate-900 dark:text-white text-base">Account &amp; Safety Controls</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Manage password security, reminders, and health data exports</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setShowSafetyModal(true)}
+                    className="btn-secondary px-5 py-2.5 text-xs font-bold inline-flex items-center justify-center gap-2 shrink-0"
+                >
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Open Account &amp; Safety</span>
+                </button>
             </div>
+
+            {/* Account & Safety Controls Modal Form */}
+            {showSafetyModal && createPortal(
+                <div
+                    className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overscroll-contain"
+                    onClick={() => setShowSafetyModal(false)}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="safety-controls-title"
+                >
+                    <div
+                        className="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-[#0E1B16] border border-slate-200 dark:border-emerald-500/20 shadow-2xl overflow-hidden"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        {/* Modal Header */}
+                        <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-[#14271F] shrink-0">
+                            <div className="flex items-center gap-3">
+                                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shrink-0">
+                                    <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                                </div>
+                                <div>
+                                    <h3 id="safety-controls-title" className="font-bold text-slate-900 dark:text-white text-base leading-tight">Account &amp; Safety Controls</h3>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Manage password security, reminders, and health data exports</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowSafetyModal(false)}
+                                aria-label="Close Account & Safety Controls"
+                                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        {/* Modal Body */}
+                        <div className="p-5 sm:p-6 space-y-6 overflow-y-auto overscroll-contain">
+                            {/* Change Password */}
+                            <form onSubmit={handleChangePassword} className="space-y-3.5">
+                                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                    <span>Change Password</span>
+                                </div>
+                                <div className="space-y-3">
+                                    {[
+                                        { key: 'current_password', toggleKey: 'current', label: 'Current Password', placeholder: 'Enter current password', minLength: undefined },
+                                    ].map(field => {
+                                        const visible = showPasswords[field.toggleKey]
+                                        return (
+                                            <div key={field.key}>
+                                                <label className="input-label">{field.label}</label>
+                                                <div className="relative">
+                                                    <input
+                                                        type={visible ? 'text' : 'password'}
+                                                        minLength={field.minLength}
+                                                        value={passwordForm[field.key]}
+                                                        onChange={e => setPasswordForm(f => ({ ...f, [field.key]: e.target.value }))}
+                                                        placeholder={field.placeholder}
+                                                        className="input-field pr-10"
+                                                        required
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowPasswords(s => ({ ...s, [field.toggleKey]: !s[field.toggleKey] }))}
+                                                        aria-label={visible ? `Hide ${field.label}` : `Show ${field.label}`}
+                                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                                                    >
+                                                        {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )
+                                    })}
+                                    <div className="grid sm:grid-cols-2 gap-3">
+                                        {[
+                                            { key: 'password', toggleKey: 'next', label: 'New Password', placeholder: 'Min 8 characters', minLength: 8 },
+                                            { key: 'password_confirmation', toggleKey: 'confirm', label: 'Confirm Password', placeholder: 'Re-enter new password', minLength: 8 },
+                                        ].map(field => {
+                                            const visible = showPasswords[field.toggleKey]
+                                            return (
+                                                <div key={field.key}>
+                                                    <label className="input-label">{field.label}</label>
+                                                    <div className="relative">
+                                                        <input
+                                                            type={visible ? 'text' : 'password'}
+                                                            minLength={field.minLength}
+                                                            value={passwordForm[field.key]}
+                                                            onChange={e => setPasswordForm(f => ({ ...f, [field.key]: e.target.value }))}
+                                                            placeholder={field.placeholder}
+                                                            className="input-field pr-10"
+                                                            required
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowPasswords(s => ({ ...s, [field.toggleKey]: !s[field.toggleKey] }))}
+                                                            aria-label={visible ? `Hide ${field.label}` : `Show ${field.label}`}
+                                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                                                        >
+                                                            {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                </div>
+                                <div className="pt-1">
+                                    <button
+                                        type="submit"
+                                        disabled={passwordLoading}
+                                        className="btn-primary w-full sm:w-auto px-6"
+                                    >
+                                        {passwordLoading ? 'Updating...' : 'Update Password'}
+                                    </button>
+                                </div>
+                            </form>
+
+                            {/* Notification / Reminder Preferences */}
+                            <div className="pt-5 border-t border-slate-200/80 dark:border-white/10 space-y-3">
+                                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    <Bell className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                    <span>Reminder Preferences</span>
+                                </div>
+                                <div className="grid sm:grid-cols-3 gap-2.5">
+                                    {[
+                                        { key: 'meal', title: 'Meal Reminders', desc: 'Daily meal window nudges' },
+                                        { key: 'hydration', title: 'Hydration Nudges', desc: 'Daily water intake target' },
+                                        { key: 'workout', title: 'Workout Reminders', desc: 'Daily movement check-in' },
+                                    ].map(item => {
+                                        const enabled = Boolean(reminders[item.key])
+                                        return (
+                                            <button
+                                                key={item.key}
+                                                type="button"
+                                                onClick={() => toggleReminder(item.key)}
+                                                className={`p-3 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${
+                                                    enabled
+                                                        ? 'border-emerald-500/50 bg-emerald-50 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/40'
+                                                        : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20'
+                                                }`}
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-bold truncate">{item.title}</p>
+                                                    <p className="text-[11px] opacity-75 truncate">{item.desc}</p>
+                                                </div>
+                                                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${enabled ? 'bg-emerald-600 text-white' : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-400'}`}>
+                                                    {enabled ? 'ON' : 'OFF'}
+                                                </span>
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Export My Health Data */}
+                            <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <p className="text-sm font-bold text-slate-900 dark:text-white">Export My Health Data</p>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">Download a portable copy of your profile, metrics, and health report.</p>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={handleExportJson}
+                                        className="btn-secondary text-xs px-4 py-2 inline-flex items-center gap-1.5"
+                                    >
+                                        <Download className="w-3.5 h-3.5" />
+                                        <span>Export JSON</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleExportPdf}
+                                        disabled={exportingPdf}
+                                        className="btn-secondary text-xs px-4 py-2 inline-flex items-center gap-1.5"
+                                    >
+                                        <FileText className="w-3.5 h-3.5" />
+                                        <span>{exportingPdf ? 'Preparing...' : 'Export PDF'}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
         </div>
     )
 }

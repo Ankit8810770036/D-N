@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { FileText, Download, User, Activity, Flame, Scale, Dumbbell, CalendarCheck, TrendingUp, Trophy, RefreshCw, Sparkles } from 'lucide-react'
@@ -43,6 +44,7 @@ function StatCard({ icon: Icon, iconBg, val, lbl, sub, subColor }) {
 }
 
 export default function Reports() {
+    const { user: authUser } = useAuth()
     const navigate = useNavigate()
     const [downloading, setDownloading] = useState(false)
     const [date, setDate] = useState(() => {
@@ -74,7 +76,8 @@ export default function Reports() {
     }, [])
 
     const { data: summary, isLoading: loading, refetch: fetchSummary } = useQuery({
-        queryKey: ['summary'],
+        queryKey: ['summary', authUser?.id, date],
+        enabled: !!authUser?.id,
         queryFn: async () => {
             const res = await api.get(`/report/summary?date=${date}`)
             return res.data
@@ -140,21 +143,27 @@ export default function Reports() {
             ) : summary ? (
                 <>
                     {/* ── User Card ── */}
-                    <div className="card bg-gradient-to-br from-emerald-700 via-emerald-800 to-teal-900 text-white shadow-xl shadow-emerald-900/15">
-                        <div className="flex items-center gap-4">
-                            <UserAvatar user={summary.user} size="lg" className="w-14 h-14 rounded-2xl shadow-inner ring-2 ring-white/30" />
+                    <div className="card bg-emerald-700 dark:bg-emerald-900/75 dark:border-emerald-400/40 text-white shadow-sm">
+                        <div className="flex flex-wrap items-center gap-4">
+                            <UserAvatar user={summary.user} size="lg" className="w-14 h-14 rounded-xl shadow-inner ring-2 ring-white/30" />
                             <div className="flex-1 min-w-0">
                                 <h2 className="text-xl font-bold truncate">{summary.user?.name}</h2>
                                 <p className="text-white/80 text-sm truncate">{summary.user?.email}</p>
                             </div>
-                            <div className="shrink-0 flex items-center gap-3 text-right">
-                                <div className="bg-white/10 px-3 py-1.5 rounded-xl border border-white/15">
-                                    <p className="text-lg sm:text-xl font-black text-amber-300">🔥 {stats?.current_streak ?? stats?.streak ?? 0}</p>
-                                    <p className="text-white/80 text-[10px] sm:text-xs font-semibold">Current</p>
+                            <div className="shrink-0 flex items-center gap-2.5 text-center">
+                                <div className="bg-[#060E0B]/90 px-3 py-2 rounded-xl border border-white/10 min-w-[76px]">
+                                    <p className="text-lg sm:text-xl font-black text-amber-400 inline-flex items-center justify-center gap-1.5 tabular-nums leading-none">
+                                        <Flame className="w-4 h-4 text-amber-500 shrink-0" />
+                                        <span>{stats?.current_streak ?? stats?.streak ?? 0}</span>
+                                    </p>
+                                    <p className="text-slate-300 text-[10px] sm:text-xs font-semibold mt-1 leading-none">Current</p>
                                 </div>
-                                <div className="bg-white/10 px-3 py-1.5 rounded-xl border border-white/15">
-                                    <p className="text-lg sm:text-xl font-black text-amber-200">👑 {stats?.longest_streak ?? stats?.current_streak ?? stats?.streak ?? 0}</p>
-                                    <p className="text-white/80 text-[10px] sm:text-xs font-semibold">Best Ever</p>
+                                <div className="bg-[#060E0B]/90 px-3 py-2 rounded-xl border border-white/10 min-w-[76px]">
+                                    <p className="text-lg sm:text-xl font-black text-emerald-300 inline-flex items-center justify-center gap-1.5 tabular-nums leading-none">
+                                        <Trophy className="w-4 h-4 text-emerald-400 shrink-0" />
+                                        <span>{stats?.longest_streak ?? stats?.current_streak ?? stats?.streak ?? 0}</span>
+                                    </p>
+                                    <p className="text-slate-300 text-[10px] sm:text-xs font-semibold mt-1 leading-none">Best Ever</p>
                                 </div>
                             </div>
                         </div>
@@ -180,7 +189,7 @@ export default function Reports() {
                         {/* BMI */}
                         <StatCard
                             icon={Scale}
-                            iconBg="bg-emerald-500"
+                            iconBg="bg-emerald-700"
                             val={bmi ? bmi.toFixed(1) : '—'}
                             lbl="BMI"
                             sub={meta.label}
@@ -190,7 +199,7 @@ export default function Reports() {
                         {/* Calorie Target */}
                         <StatCard
                             icon={Flame}
-                            iconBg="bg-orange-500"
+                            iconBg="bg-amber-600"
                             val={profile?.calories_target ? `${Math.round(Number(profile.calories_target)).toLocaleString()}` : '—'}
                             lbl="Calorie Target"
                             sub="kcal / day"
@@ -199,7 +208,7 @@ export default function Reports() {
                         {/* Avg Calories Consumed */}
                         <StatCard
                             icon={Activity}
-                            iconBg="bg-blue-500"
+                            iconBg="bg-emerald-700"
                             val={stats?.avg_calories ? Number(stats.avg_calories).toLocaleString() : '—'}
                             lbl="Avg Consumed"
                             sub={stats?.avg_calories ? 'kcal / day' : 'Log progress to see'}
@@ -208,7 +217,7 @@ export default function Reports() {
                         {/* Avg Logged Weight */}
                         <StatCard
                             icon={TrendingUp}
-                            iconBg="bg-purple-500"
+                            iconBg="bg-emerald-700"
                             val={stats?.avg_weight !== null && stats?.avg_weight !== undefined ? `${Number(stats.avg_weight).toFixed(1)}` : (profile?.weight_kg ? `${parseFloat(profile.weight_kg)}` : '—')}
                             lbl="Avg Weight (kg)"
                             sub={stats?.avg_weight ? 'from your logs' : (profile?.weight_kg ? 'from profile' : 'No data yet')}
@@ -217,7 +226,7 @@ export default function Reports() {
                         {/* Meal Plans */}
                         <StatCard
                             icon={CalendarCheck}
-                            iconBg="bg-teal-500"
+                            iconBg="bg-emerald-700"
                             val={Number(stats?.total_plans_generated) || 0}
                             lbl="Meal Plans"
                             sub="generated"
@@ -226,26 +235,26 @@ export default function Reports() {
                         {/* Workout Days */}
                         <StatCard
                             icon={Dumbbell}
-                            iconBg={Number(stats?.workout_days) > 0 ? 'bg-emerald-600' : 'bg-gray-300'}
+                            iconBg={Number(stats?.workout_days) > 0 ? 'bg-emerald-700' : 'bg-slate-600'}
                             val={Number(stats?.workout_days) || 0}
                             lbl="Workout Days"
-                            sub={Number(stats?.workout_days) > 0 ? 'all-time ✅' : 'None logged yet'}
+                            sub={Number(stats?.workout_days) > 0 ? 'all-time' : 'None logged yet'}
                         />
 
                         {/* Current Streak */}
                         <StatCard
-                            icon={Trophy}
-                            iconBg={Number(stats?.current_streak ?? stats?.streak) > 0 ? 'bg-amber-500' : 'bg-gray-300'}
-                            val={Number(stats?.current_streak ?? stats?.streak) > 0 ? `🔥 ${stats?.current_streak ?? stats?.streak}` : '0'}
+                            icon={Flame}
+                            iconBg={Number(stats?.current_streak ?? stats?.streak) > 0 ? 'bg-amber-600' : 'bg-slate-600'}
+                            val={Number(stats?.current_streak ?? stats?.streak) || 0}
                             lbl="Current Streak"
                             sub={Number(stats?.current_streak ?? stats?.streak) > 0 ? 'consecutive days' : 'Start logging daily!'}
                         />
 
                         {/* Longest Streak Ever */}
                         <StatCard
-                            icon={Sparkles}
-                            iconBg="bg-gradient-to-br from-amber-500 to-yellow-600"
-                            val={`👑 ${stats?.longest_streak ?? stats?.current_streak ?? stats?.streak ?? 0}`}
+                            icon={Trophy}
+                            iconBg="bg-amber-600"
+                            val={stats?.longest_streak ?? stats?.current_streak ?? stats?.streak ?? 0}
                             lbl="Longest Streak"
                             sub="all-time record"
                         />

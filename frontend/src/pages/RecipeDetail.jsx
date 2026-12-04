@@ -237,7 +237,7 @@ const RecipeDetail = () => {
             {/* Add to Plan Modal */}
             {isAdding && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-[#0d2b1f] w-full max-w-md rounded-[2rem] shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden">
+                    <div className="bg-white dark:bg-[#0E1B16] w-full max-w-md rounded-[2rem] shadow-2xl border border-gray-100 dark:border-white/10 overflow-hidden">
 
                         {/* Modal Header */}
                         <div className="px-7 pt-7 pb-5 border-b border-gray-100 dark:border-white/10">

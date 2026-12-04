@@ -11,7 +11,7 @@ import {
     Play, Pause, X, Check, Search, ChevronRight, ChevronLeft, Volume2, VolumeX,
     Sparkles, ArrowRight, Activity, BookOpen, BarChart3, Plus,
     RotateCcw, ShieldCheck, HeartPulse, Zap, Trash2, Edit3,
-    SlidersHorizontal, Layers, PlusCircle, BookmarkCheck
+    SlidersHorizontal, Layers, PlusCircle, BookmarkCheck, Mic, MicOff
 } from 'lucide-react';
 import useDebounce from '../hooks/useDebounce';
 
@@ -25,7 +25,7 @@ function playTimerBeep(freq = 520, duration = 0.12, type = 'sine') {
         }
         const ctx = window._workoutAudioCtx;
         if (ctx.state === 'suspended') {
-            ctx.resume().catch(() => {});
+            ctx.resume().catch(() => { });
         }
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -37,6 +37,28 @@ function playTimerBeep(freq = 520, duration = 0.12, type = 'sine') {
         gain.connect(ctx.destination);
         osc.start();
         osc.stop(ctx.currentTime + duration);
+    } catch (_) { }
+}
+
+// ─── Hands-Free Web Speech Voice Coach ──────────────────────────────────────
+function speakCoachCue(text, rate = 1.05) {
+    try {
+        if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'en-IN';
+        utterance.rate = rate;
+        utterance.pitch = 1.0;
+        utterance.volume = 0.95;
+        window.speechSynthesis.speak(utterance);
+    } catch (_) { }
+}
+
+function stopCoachSpeech() {
+    try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
     } catch (_) { }
 }
 
@@ -54,7 +76,7 @@ const ROUTINES = [
         calories: 230,
         coverImage: `${CDN_WORKOUTS}/jumping_jacks.jpg`,
         goalMatch: 'lose',
-        badge: '🔥 Fat Loss',
+        badge: 'Fat Loss',
         icon: '🔥',
         description: 'High-metabolic bodyweight circuit designed to maximize calorie expenditure, elevate heart rate, and build endurance.',
         exercises: [
@@ -75,7 +97,7 @@ const ROUTINES = [
         calories: 275,
         coverImage: `${CDN_WORKOUTS}/push_ups.jpg`,
         goalMatch: 'gain',
-        badge: '💪 Muscle Building',
+        badge: 'Muscle Building',
         icon: '💪',
         description: 'Balanced compound resistance movements targeting chest, upper back, and legs for tone, strength, and posture.',
         exercises: [
@@ -95,7 +117,7 @@ const ROUTINES = [
         calories: 140,
         coverImage: `${CDN_WORKOUTS}/bicycle_crunches.jpg`,
         goalMatch: 'maintain',
-        badge: '⚡ Core Shred',
+        badge: 'Core Shred',
         icon: '⚡',
         description: 'Targeted isometric and rotational abdominal conditioning to sculpt the waistline and support spinal stability.',
         exercises: [
@@ -115,7 +137,7 @@ const ROUTINES = [
         calories: 115,
         coverImage: `${CDN_WORKOUTS}/surya_namaskar.jpg`,
         goalMatch: 'maintain',
-        badge: '🧘 Mobility & Calm',
+        badge: 'Mobility & Calm',
         icon: '🧘',
         description: 'Mindful stretching sequence to release joint stiffness, open hips, improve posture, and ease lower back tension.',
         exercises: [
@@ -135,7 +157,7 @@ const ROUTINES = [
         calories: 105,
         coverImage: `${CDN_WORKOUTS}/bird_dog.jpg`,
         goalMatch: 'maintain',
-        badge: '🌿 Gentle & Joint-Safe',
+        badge: 'Gentle & Joint-Safe',
         icon: '🌿',
         description: 'Zero jumping, low-stress cardio and mobility suitable for all body weights, joint protection, and seniors.',
         exercises: [
@@ -143,6 +165,46 @@ const ROUTINES = [
             { name: 'Glute Bridges', sets: '3 sets', target: '12 reps', muscle: 'Glutes & Pelvic Floor', image: `${CDN_WORKOUTS}/glute_bridge.jpg`, tip: 'Drive through heels, squeeze glutes at the peak.' },
             { name: 'Elbow Plank Hold', sets: '3 sets', target: '30 secs', muscle: 'Core Stability', image: `${CDN_WORKOUTS}/plank.jpg`, tip: 'Maintain a neutral spine from head to heels.' },
             { name: 'Cobra to Child’s Pose', sets: '3 sets', target: '1 min', muscle: 'Spine & Hips', image: `${CDN_WORKOUTS}/cobra_pose.jpg`, tip: 'Gentle spinal decompression, never force the arch.' }
+        ]
+    },
+    {
+        id: 'morning-metabolic-primer',
+        title: '10-Min Morning Metabolic Primer',
+        category: 'Fat Loss',
+        level: 'All Levels',
+        duration: '10 mins',
+        calories: 120,
+        coverImage: `${CDN_WORKOUTS}/high_knees.jpg`,
+        goalMatch: 'lose',
+        badge: 'Quick Burn',
+        icon: '⚡',
+        description: 'Coach-designed morning activation: dynamic joint warm-up, low-impact cardio burst, and postural reset.',
+        exercises: [
+            { name: 'Cat-Cow Spine Mobility', sets: '1 set', target: '45 secs', muscle: 'Thoracic Spine', image: '/images/workouts/cat_cow.jpg', tip: 'Inhale as belly drops, exhale as you round your upper back.' },
+            { name: 'Jumping Jacks', sets: '2 sets', target: '40 secs', muscle: 'Cardio Warmup', image: `${CDN_WORKOUTS}/jumping_jacks.jpg`, tip: 'Soft knees, rhythmic nasal-to-mouth breathing.' },
+            { name: 'Sumo Squats', sets: '2 sets', target: '15 reps', muscle: 'Inner Thighs & Glutes', image: '/images/workouts/sumo_squats.jpg', tip: 'Point toes out 45° and drive knees outward as you descend.' },
+            { name: 'High Plank Shoulder Taps', sets: '2 sets', target: '30 secs', muscle: 'Anti-Rotation Core', image: '/images/workouts/shoulder_taps.jpg', tip: 'Widen feet slightly and keep hips completely still.' },
+            { name: 'Skater Steps (Low Impact)', sets: '2 sets', target: '40 secs', muscle: 'Agility & Glute Medius', image: '/images/workouts/skater_steps.jpg', tip: 'Load your outside hip cleanly without letting the knee cave in.' }
+        ]
+    },
+    {
+        id: 'athletic-posterior-chain',
+        title: 'Athletic Posterior Chain & Posture',
+        category: 'Muscle Strength',
+        level: 'Intermediate',
+        duration: '20 mins',
+        calories: 185,
+        coverImage: `${CDN_WORKOUTS}/glute_bridge.jpg`,
+        goalMatch: 'gain',
+        badge: 'Posture & Power',
+        icon: '🏋️',
+        description: 'Correct desk posture and build athletic hip-hinge strength across glutes, hamstrings, and upper back.',
+        exercises: [
+            { name: 'Reverse Lunges', sets: '3 sets', target: '12 reps/leg', muscle: 'Glutes & Quads', image: `${CDN_WORKOUTS}/walking_lunges.jpg`, tip: 'Step straight back, keep 80% weight on the front heel.' },
+            { name: 'Single-Leg Glute Bridge', sets: '3 sets', target: '12 reps/side', muscle: 'Glutes & Hamstrings', image: `${CDN_WORKOUTS}/glute_bridge.jpg`, tip: 'Lock pelvis level and squeeze glute for 1 full second at top.' },
+            { name: 'Dumbbell / Backpack Rows', sets: '3 sets', target: '12 reps', muscle: 'Upper Back & Lats', image: `${CDN_WORKOUTS}/dumbbell_rows.jpg`, tip: 'Pull elbows toward back pockets; avoid shrugging traps.' },
+            { name: 'Superman Back Extensions', sets: '3 sets', target: '12 reps', muscle: 'Erector Spinae', image: '/images/workouts/superman_hold.jpg', tip: 'Lift chest and thighs smoothly while looking down at the mat.' },
+            { name: 'Hollow Body Hold', sets: '2 sets', target: '30 secs', muscle: 'Deep Core Bracing', image: `${CDN_WORKOUTS}/dead_bug.jpg`, tip: 'Glue lower back to the floor; bend knees slightly if back arches.' }
         ]
     }
 ];
@@ -168,7 +230,17 @@ const EXERCISE_LIBRARY = [
     { name: 'Downward-Facing Dog', category: 'Yoga', muscle: 'Spine & Hamstrings', burnRate: '4–5 kcal/min', image: `${CDN_WORKOUTS}/downward_dog.jpg`, instructions: 'Form an inverted V-shape, pressing palms into floor, extending spine, and reaching heels toward the mat.', tip: 'Push floor away with hands and draw shoulder blades back.' },
     { name: 'Cobra to Child’s Pose', category: 'Yoga', muscle: 'Spine & Hip Flexors', burnRate: '4–5 kcal/min', image: `${CDN_WORKOUTS}/cobra_pose.jpg`, instructions: 'Lie prone, gently lift chest into cobra, then shift hips back onto heels into child’s pose.', tip: 'Gentle spinal decompression, never force the arch.' },
     { name: 'Warrior II Pose', category: 'Yoga', muscle: 'Hips & Balance', burnRate: '5–6 kcal/min', image: `${CDN_WORKOUTS}/warrior_pose.jpg`, instructions: 'Deep lunge with front knee over ankle, arms extended parallel to floor, gaze over front fingertips.', tip: 'Front knee directly over ankle, gaze softly over front fingertips.' },
-    { name: 'Tree Pose Balance', category: 'Yoga', muscle: 'Ankles & Focus', burnRate: '3–4 kcal/min', image: `${CDN_WORKOUTS}/tree_pose.jpg`, instructions: 'Stand on one leg, place sole of other foot against inner calf or thigh, bring hands into prayer.', tip: 'Find a steady focal point in front of you and breathe evenly.' }
+    { name: 'Tree Pose Balance', category: 'Yoga', muscle: 'Ankles & Focus', burnRate: '3–4 kcal/min', image: `${CDN_WORKOUTS}/tree_pose.jpg`, instructions: 'Stand on one leg, place sole of other foot against inner calf or thigh, bring hands into prayer.', tip: 'Find a steady focal point in front of you and breathe evenly.' },
+    { name: 'Burpees', category: 'Cardio', muscle: 'Full Body Conditioning', burnRate: '11–14 kcal/min', image: '/images/workouts/burpees.jpg', instructions: 'Squat down, plant palms on the mat, jump or step feet back into a crisp plank, return feet to hands, and stand tall.', tip: 'Brace your core before kicking back so your lower back never sags.' },
+    { name: 'Sumo Squats', category: 'Legs', muscle: 'Inner Thighs & Glutes', burnRate: '7–9 kcal/min', image: '/images/workouts/sumo_squats.jpg', instructions: 'Take a wide stance with toes angled 45° outward, lower hips straight down while keeping chest upright, then drive up.', tip: 'Push knees outward in line with your middle toes and squeeze glutes at the top.' },
+    { name: 'Diamond Push-Ups', category: 'Chest', muscle: 'Triceps & Inner Chest', burnRate: '7–9 kcal/min', image: '/images/workouts/diamond_push_ups.jpg', instructions: 'Form a diamond under your chest with thumbs and index fingers, lower with elbows tucked close to ribs, and press up.', tip: 'Keep glutes and quads tight so your body moves as one solid plank.' },
+    { name: 'Superman Back Extensions', category: 'Back', muscle: 'Lower Back & Postural Chain', burnRate: '4–5 kcal/min', image: '/images/workouts/superman_hold.jpg', instructions: 'Lie face down with arms overhead, lift chest, arms, and straight legs 2–3 inches off the mat, pause 2 seconds, and lower.', tip: 'Keep your neck neutral by looking straight down at the mat.' },
+    { name: 'High Plank Shoulder Taps', category: 'Core', muscle: 'Anti-Rotation Core', burnRate: '5–7 kcal/min', image: '/images/workouts/shoulder_taps.jpg', instructions: 'In a high plank with feet shoulder-width apart, slowly tap one shoulder with the opposite hand without swaying hips.', tip: 'Widen your stance slightly to lock your hips parallel to the floor.' },
+    { name: 'Flutter Kicks', category: 'Core', muscle: 'Lower Abs & Hip Flexors', burnRate: '6–8 kcal/min', image: '/images/workouts/flutter_kicks.jpg', instructions: 'Lie flat on your back with hands beside hips, lift straight legs 6 inches off the mat, and alternate crisp controlled kicks.', tip: 'Press your lower back into the mat; raise legs slightly higher if your back arches.' },
+    { name: 'Cat-Cow Spine Mobility', category: 'Yoga', muscle: 'Thoracic & Lumbar Spine', burnRate: '3–4 kcal/min', image: '/images/workouts/cat_cow.jpg', instructions: 'On hands and knees, inhale to arch chest forward (Cow), then exhale to tuck tailbone and round spine upward (Cat).', tip: 'Move slowly with your breath—aim for 5 to 6 seconds per full cycle.' },
+    { name: 'Skater Steps', category: 'Cardio', muscle: 'Agility & Glute Medius', burnRate: '8–10 kcal/min', image: '/images/workouts/skater_steps.jpg', instructions: 'Step or bound laterally from one foot to the other, sweeping the trailing leg diagonally behind while swinging arms.', tip: 'Stick each landing softly for half a second to build ankle and knee stability.' },
+    { name: 'Standing Calf Raises', category: 'Legs', muscle: 'Calves & Ankle Stability', burnRate: '4–5 kcal/min', image: '/images/workouts/calf_raises.jpg', instructions: 'Stand tall with feet hip-width apart, press through the balls of both feet to lift heels high, pause 1 second, and lower.', tip: 'Control the lowering phase for 2 seconds to strengthen Achilles tendons.' },
+    { name: 'Chair Pose (Utkatasana)', category: 'Yoga', muscle: 'Quads, Glutes & Posture', burnRate: '5–7 kcal/min', image: '/images/workouts/chair_pose.jpg', instructions: 'Stand with feet hip-width apart, sit hips back into an imaginary chair, and reach arms straight overhead beside your ears.', tip: 'Keep your weight in your heels and draw shoulders away from your ears.' }
 ];
 
 const DEFAULT_CUSTOM_ROUTINES = [
@@ -180,7 +252,7 @@ const DEFAULT_CUSTOM_ROUTINES = [
         duration: '14 mins',
         calories: 150,
         coverImage: `${CDN_WORKOUTS}/plank.jpg`,
-        badge: '✨ Custom Routine',
+        badge: 'Custom Routine',
         icon: '⚡',
         description: 'A customized quick circuit for core stamina, spinal decompression, and everyday posture support.',
         isCustom: true,
@@ -243,7 +315,18 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
     const [restSeconds, setRestSeconds] = useState(15);
     const [isPaused, setIsPaused] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
+    const [isVoiceCoach, setIsVoiceCoach] = useState(true);
     const [imgErrors, setImgErrors] = useState({});
+
+    useEffect(() => {
+        return () => stopCoachSpeech();
+    }, []);
+
+    useEffect(() => {
+        if (isMuted || !isVoiceCoach) {
+            stopCoachSpeech();
+        }
+    }, [isMuted, isVoiceCoach]);
 
     const currentEx = exercises[stepIndex] || exercises[0] || {};
     const isLast = stepIndex >= exercises.length - 1;
@@ -260,13 +343,19 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
     // Jump directly to any exercise
     const goToExercise = (idx) => {
         if (idx < 0 || idx >= exercises.length) return;
-        const dur = parseSeconds(exercises[idx]?.target);
+        const targetEx = exercises[idx];
+        const dur = parseSeconds(targetEx?.target);
         setStepIndex(idx);
         setExerciseSeconds(dur);
         setTotalExerciseSeconds(dur);
         setIsPaused(false);
         setPhase('exercise');
-        if (!isMuted) playTimerBeep(580, 0.15, 'sine');
+        if (!isMuted) {
+            playTimerBeep(580, 0.15, 'sine');
+            if (isVoiceCoach) {
+                speakCoachCue(`Next up: ${targetEx?.name}. ${targetEx?.target || ''}.`);
+            }
+        }
     };
 
     // Start Workout Session from Ready Screen
@@ -274,63 +363,70 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
         goToExercise(0);
     };
 
-    // Exercise Countdown Timer
+    // Exercise Countdown Timer (1:1 synced with 3-2-1 voice & beeps)
     useEffect(() => {
-        let timer = null;
-        if (phase === 'exercise' && !isPaused && exerciseSeconds > 0) {
-            timer = setInterval(() => {
-                setExerciseSeconds((prev) => {
-                    if (prev <= 4 && prev > 1 && !isMuted) {
-                        playTimerBeep(520, 0.08, 'sine');
-                    } else if (prev === 1 && !isMuted) {
-                        playTimerBeep(880, 0.25, 'triangle');
-                    }
-                    return prev - 1;
-                });
-            }, 1000);
-        } else if (phase === 'exercise' && !isPaused && exerciseSeconds === 0) {
-            if (!isLast) {
-                // Auto Rest Break
-                setRestSeconds(15);
-                setIsPaused(false);
-                setPhase('rest');
-                if (!isMuted) playTimerBeep(650, 0.18, 'sine');
-            } else {
-                // Finish Workout
-                setPhase('finished');
-                if (!isMuted) playTimerBeep(880, 0.4, 'triangle');
-                onComplete && onComplete(routine);
-            }
-        }
-        return () => {
-            if (timer) clearInterval(timer);
-        };
-    }, [phase, isPaused, exerciseSeconds, isLast, isMuted, routine, onComplete]);
+        if (phase !== 'exercise' || isPaused) return;
 
-    // Rest Countdown Timer
-    useEffect(() => {
-        let timer = null;
-        if (phase === 'rest' && !isPaused && restSeconds > 0) {
-            timer = setInterval(() => {
-                setRestSeconds((prev) => {
-                    if (prev <= 4 && prev > 1 && !isMuted) {
-                        playTimerBeep(480, 0.08, 'sine');
-                    } else if (prev === 1 && !isMuted) {
-                        playTimerBeep(880, 0.3, 'triangle');
-                    }
-                    return prev - 1;
-                });
-            }, 1000);
-        } else if (phase === 'rest' && !isPaused && restSeconds === 0) {
-            const nextIdx = stepIndex + 1;
-            if (nextIdx < exercises.length) {
-                goToExercise(nextIdx);
+        if (exerciseSeconds > 0) {
+            if (exerciseSeconds <= 3 && !isMuted) {
+                playTimerBeep(520, 0.08, 'sine');
+                if (isVoiceCoach) {
+                    speakCoachCue(String(exerciseSeconds), 1.25);
+                }
             }
+            const timer = setTimeout(() => {
+                setExerciseSeconds((prev) => Math.max(0, prev - 1));
+            }, 1000);
+            return () => clearTimeout(timer);
         }
-        return () => {
-            if (timer) clearInterval(timer);
-        };
-    }, [phase, isPaused, restSeconds, stepIndex, exercises, isMuted]);
+
+        // Reached 0: transition to Rest or Finished
+        if (!isLast) {
+            setRestSeconds(15);
+            setIsPaused(false);
+            setPhase('rest');
+            if (!isMuted) {
+                playTimerBeep(880, 0.25, 'triangle');
+                if (isVoiceCoach) {
+                    const upcoming = exercises[stepIndex + 1]?.name;
+                    speakCoachCue(upcoming ? `Rest 15 seconds. Next up: ${upcoming}.` : 'Rest 15 seconds.');
+                }
+            }
+        } else {
+            setPhase('finished');
+            if (!isMuted) {
+                playTimerBeep(880, 0.4, 'triangle');
+                if (isVoiceCoach) {
+                    speakCoachCue('Workout complete! Great job today.');
+                }
+            }
+            onComplete && onComplete(routine);
+        }
+    }, [phase, isPaused, exerciseSeconds, isLast, isMuted, isVoiceCoach, stepIndex, exercises, routine, onComplete]);
+
+    // Rest Countdown Timer (1:1 synced with 3-2-1 voice & beeps)
+    useEffect(() => {
+        if (phase !== 'rest' || isPaused) return;
+
+        if (restSeconds > 0) {
+            if (restSeconds <= 3 && !isMuted) {
+                playTimerBeep(480, 0.08, 'sine');
+                if (isVoiceCoach) {
+                    speakCoachCue(String(restSeconds), 1.25);
+                }
+            }
+            const timer = setTimeout(() => {
+                setRestSeconds((prev) => Math.max(0, prev - 1));
+            }, 1000);
+            return () => clearTimeout(timer);
+        }
+
+        // Reached 0: start next exercise
+        const nextIdx = stepIndex + 1;
+        if (nextIdx < exercises.length) {
+            goToExercise(nextIdx);
+        }
+    }, [phase, isPaused, restSeconds, stepIndex, exercises, isMuted, isVoiceCoach]);
 
     // Navigation handlers
     const handlePrevExercise = () => {
@@ -381,7 +477,7 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
                 if (e.target === e.currentTarget) onClose();
             }}
         >
-            <div className="w-full h-[100dvh] sm:h-auto sm:max-h-[94vh] sm:max-w-2xl md:max-w-3xl bg-white dark:bg-[#0c241a] border-0 sm:border sm:border-slate-200/80 dark:sm:border-white/10 shadow-2xl rounded-none sm:rounded-3xl flex flex-col overflow-hidden my-0 sm:my-auto transition-all duration-200">
+            <div className="w-full h-[100dvh] sm:h-auto sm:max-h-[94vh] sm:max-w-2xl md:max-w-3xl bg-white dark:bg-[#0E1B16] border-0 sm:border sm:border-slate-200/80 dark:sm:border-white/10 shadow-2xl rounded-none sm:rounded-3xl flex flex-col overflow-hidden my-0 sm:my-auto transition-all duration-200">
 
                 {/* ── Modal Header ── */}
                 <div className="px-4 sm:px-5 py-3 sm:py-3.5 flex items-center justify-between border-b border-slate-100 dark:border-white/10 bg-slate-50/90 dark:bg-emerald-950/50 shrink-0">
@@ -402,6 +498,18 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
                         </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
+                        <button
+                            type="button"
+                            onClick={() => setIsVoiceCoach(!isVoiceCoach)}
+                            className={`px-2 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1 transition-colors ${isVoiceCoach && !isMuted
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'text-slate-400 hover:text-slate-700 dark:hover:text-white'
+                                }`}
+                            title={isVoiceCoach ? 'Disable Voice Coach' : 'Enable Voice Coach'}
+                        >
+                            {isVoiceCoach && !isMuted ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+                            <span className="hidden sm:inline">Coach</span>
+                        </button>
                         <button
                             type="button"
                             onClick={() => setIsMuted(!isMuted)}
@@ -433,10 +541,10 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
                                     type="button"
                                     onClick={() => goToExercise(idx)}
                                     className={`px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-all flex items-center gap-1 shrink-0 cursor-pointer ${isActive
-                                            ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-500/40'
-                                            : isCompleted
-                                                ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-700/60'
-                                                : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200/60 dark:border-white/10'
+                                        ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-500/40'
+                                        : isCompleted
+                                            ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-700/60'
+                                            : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200/60 dark:border-white/10'
                                         }`}
                                 >
                                     <span className="opacity-90">{isCompleted ? '✓' : `${idx + 1}.`}</span>
@@ -638,8 +746,8 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
                                         type="button"
                                         onClick={() => setIsPaused(!isPaused)}
                                         className={`px-4 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 ${isPaused
-                                                ? 'bg-emerald-600 text-white shadow-sm'
-                                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25'
+                                            ? 'bg-emerald-600 text-white shadow-sm'
+                                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25'
                                             }`}
                                     >
                                         {isPaused ? (
@@ -964,7 +1072,7 @@ function CustomRoutineModal({ isOpen, onClose, onSave, editRoutine = null }) {
             duration: `${estMinutes} mins`,
             calories: estCalories,
             coverImage,
-            badge: '✨ Custom Routine',
+            badge: 'Custom Routine',
             icon: category === 'Yoga' ? '🧘' : (category === 'Fat Loss' ? '🔥' : (category === 'Core' ? '⚡' : '💪')),
             description: description.trim() || `Personalized ${category} routine tailored for your daily fitness plan.`,
             isCustom: true,
@@ -1036,11 +1144,11 @@ function CustomRoutineModal({ isOpen, onClose, onSave, editRoutine = null }) {
                                     onChange={(e) => setCategory(e.target.value)}
                                     className="input-field w-full text-xs"
                                 >
-                                    <option value="Fat Loss">1. 🔥 Fat Loss</option>
-                                    <option value="Strength">2. 💪 Muscle Strength</option>
-                                    <option value="Core">3. ⚡ Core & Abs</option>
-                                    <option value="Yoga">4. 🧘 Yoga & Mobility</option>
-                                    <option value="Recovery">5. 🌿 Joint Care</option>
+                                    <option value="Fat Loss">Fat Loss</option>
+                                    <option value="Strength">Muscle Strength</option>
+                                    <option value="Core">Core & Abs</option>
+                                    <option value="Yoga">Yoga & Mobility</option>
+                                    <option value="Recovery">Joint Care</option>
                                 </select>
                             </div>
 
@@ -1182,8 +1290,8 @@ function CustomRoutineModal({ isOpen, onClose, onSave, editRoutine = null }) {
                                     type="button"
                                     onClick={() => setAddMode('library')}
                                     className={`px-2.5 py-1 rounded-lg transition-all ${addMode === 'library'
-                                            ? 'bg-white dark:bg-emerald-600 text-slate-900 dark:text-white shadow-xs'
-                                            : 'text-slate-500 dark:text-slate-400'
+                                        ? 'bg-white dark:bg-emerald-600 text-slate-900 dark:text-white shadow-xs'
+                                        : 'text-slate-500 dark:text-slate-400'
                                         }`}
                                 >
                                     From Library
@@ -1192,8 +1300,8 @@ function CustomRoutineModal({ isOpen, onClose, onSave, editRoutine = null }) {
                                     type="button"
                                     onClick={() => setAddMode('manual')}
                                     className={`px-2.5 py-1 rounded-lg transition-all ${addMode === 'manual'
-                                            ? 'bg-white dark:bg-emerald-600 text-slate-900 dark:text-white shadow-xs'
-                                            : 'text-slate-500 dark:text-slate-400'
+                                        ? 'bg-white dark:bg-emerald-600 text-slate-900 dark:text-white shadow-xs'
+                                        : 'text-slate-500 dark:text-slate-400'
                                         }`}
                                 >
                                     Custom Exercise
@@ -1309,7 +1417,7 @@ function ExerciseDetailModal({ exercise, onClose, onStartQuickWorkout }) {
                 if (e.target === e.currentTarget) onClose();
             }}
         >
-            <div className="w-full h-[100dvh] sm:h-auto sm:max-h-[94dvh] sm:max-w-xl bg-white dark:bg-[#0c241a] border-0 sm:border sm:border-slate-200/80 dark:sm:border-white/10 shadow-2xl rounded-none sm:rounded-3xl overflow-hidden my-0 sm:my-auto flex flex-col">
+            <div className="w-full h-[100dvh] sm:h-auto sm:max-h-[94dvh] sm:max-w-xl bg-white dark:bg-[#0E1B16] border-0 sm:border sm:border-slate-200/80 dark:sm:border-white/10 shadow-2xl rounded-none sm:rounded-3xl overflow-hidden my-0 sm:my-auto flex flex-col">
                 <div className="relative h-64 sm:h-80 md:h-[340px] w-full overflow-hidden border-b border-slate-100 dark:border-white/10 bg-slate-950 shrink-0">
                     {exercise.image && !imgError ? (
                         <img
@@ -1499,6 +1607,35 @@ export default function Workouts() {
         workoutHistory.some(w => w.date === todayStr)
     );
 
+    // Weekly Consistency Strip (Monday -> Sunday of current local week)
+    const weeklyStats = useMemo(() => {
+        const now = new Date();
+        const dayOfWeek = (now.getDay() + 6) % 7; // Mon=0 .. Sun=6
+        const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek);
+        const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+        const days = dayLabels.map((label, idx) => {
+            const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+            const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+            const isToday = iso === todayStr;
+            const isFuture = iso > todayStr;
+            const completed = workoutHistory.some(w => w.date === iso) || (isToday && isTodayWorkoutDone);
+            return { label, iso, isToday, isFuture, completed };
+        });
+
+        const weekDateSet = new Set(days.map(d => d.iso));
+        const weekLogs = workoutHistory.filter(w => w.date && weekDateSet.has(w.date));
+        const daysCompleted = days.filter(d => d.completed).length;
+
+        return {
+            days,
+            daysCompleted,
+            workoutsCount: Math.max(weekLogs.length, daysCompleted),
+            totalKcal: weekLogs.reduce((acc, w) => acc + (Number(w.calories) || 0), 0),
+            totalMinutes: weekLogs.reduce((acc, w) => acc + (parseInt(w.duration, 10) || 0), 0),
+        };
+    }, [workoutHistory, todayStr, isTodayWorkoutDone]);
+
     // Helper to record workout session in history
     const recordWorkoutSession = (routine) => {
         if (!routine) return;
@@ -1537,7 +1674,7 @@ export default function Workouts() {
         try {
             localStorage.setItem(workoutHistoryKey, JSON.stringify(updated));
             toast.success('Workout log removed');
-        } catch (_) {}
+        } catch (_) { }
     };
 
     const handleClearHistory = () => {
@@ -1546,7 +1683,7 @@ export default function Workouts() {
             try {
                 localStorage.removeItem(workoutHistoryKey);
                 toast.success('Workout logs cleared');
-            } catch (_) {}
+            } catch (_) { }
         }
     };
 
@@ -1575,12 +1712,12 @@ export default function Workouts() {
 
     // Workout Category Dropdown Options as requested
     const WORKOUT_CATEGORIES = [
-        { value: 'all', label: 'All Categories', icon: '✨', description: 'Show all workout routines & exercises' },
-        { value: 'fat_loss', label: '1. Fat Loss', icon: '🔥', description: 'High metabolic burn & cardio circuits' },
-        { value: 'muscle_strength', label: '2. Muscle Strength', icon: '💪', description: 'Compound resistance & muscle split' },
-        { value: 'core_abs', label: '3. Core & Abs', icon: '⚡', description: 'Midsection, oblique & core conditioning' },
-        { value: 'yoga_mobility', label: '4. Yoga & Mobility', icon: '🧘', description: 'Mindful flow & joint mobility' },
-        { value: 'joint_care', label: '5. Joint Care', icon: '🌿', description: 'Low-impact knee & joint protection' },
+        { value: 'all', label: 'All Categories', description: 'Show all workout routines & exercises' },
+        { value: 'fat_loss', label: 'Fat Loss', description: 'High metabolic burn & cardio circuits' },
+        { value: 'muscle_strength', label: 'Muscle Strength', description: 'Compound resistance & muscle split' },
+        { value: 'core_abs', label: 'Core & Abs', description: 'Midsection, oblique & core conditioning' },
+        { value: 'yoga_mobility', label: 'Yoga & Mobility', description: 'Mindful flow & joint mobility' },
+        { value: 'joint_care', label: 'Joint Care', description: 'Low-impact knee & joint protection' },
     ];
 
     const isCategoryMatch = (itemCategory, filterId) => {
@@ -1689,7 +1826,7 @@ export default function Workouts() {
                         duration: '1–2 mins',
                         calories: 25,
                         coverImage: ex.image,
-                        badge: '⚡ Quick Exercise',
+                        badge: 'Quick Exercise',
                         icon: '⚡',
                         description: `Focused exercise session: ${ex.instructions || ex.name}`,
                         isQuick: true,
@@ -1710,61 +1847,127 @@ export default function Workouts() {
             />
 
             {/* Top Page Header */}
-            <div className="space-y-3 sm:space-y-4">
+            <div className="space-y-4">
                 <div className="page-header mb-0">
-                    <div className="flex items-center gap-2.5 sm:gap-3 mb-1">
-                        <Dumbbell className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-600 dark:text-green-400 shrink-0" />
-                        <h1 className="page-title text-xl sm:text-2xl md:text-3xl">Personalized Workouts</h1>
+                    <div className="flex items-center gap-2.5">
+                        <Dumbbell className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <h1 className="page-title">Personalized Workouts</h1>
                     </div>
-                    <p className="page-subtitle text-xs sm:text-sm">
-                        Guided exercise sessions with interval timers, custom workout builder, and HealthCoin rewards
+                    <p className="page-subtitle">
+                        Guided routines, exercise library, and custom workouts
                     </p>
                 </div>
 
+                {/* Weekly Consistency Strip */}
+                <div className="card py-3.5 px-4 sm:px-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
+                        <div className="flex items-center justify-between sm:justify-start gap-2.5 shrink-0">
+                            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-none">
+                                This Week
+                            </span>
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold leading-none bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                                {weeklyStats.daysCompleted}/7 days
+                            </span>
+                        </div>
+
+                        <div className="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2" role="list" aria-label="Weekly workout check-ins">
+                            {weeklyStats.days.map((day) => (
+                                <div
+                                    key={day.iso}
+                                    role="listitem"
+                                    title={`${day.iso}${day.completed ? ' — Completed' : day.isToday ? ' — Today' : ''}`}
+                                    className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold leading-none transition-all shrink-0 ${day.completed
+                                        ? 'bg-emerald-500 text-white shadow-xs shadow-emerald-500/30'
+                                        : day.isToday
+                                            ? 'ring-2 ring-emerald-500/70 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                                            : day.isFuture
+                                                ? 'bg-slate-50 dark:bg-white/[0.03] text-slate-300 dark:text-slate-600 border border-dashed border-slate-200 dark:border-white/10'
+                                                : 'bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500'
+                                        }`}
+                                >
+                                    {day.completed ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : day.label}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-white/10 lg:pt-0 lg:border-t-0 lg:flex lg:items-center lg:gap-6">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                <Dumbbell className="w-4 h-4" />
+                            </div>
+                            <div className="flex flex-col justify-center min-w-0">
+                                <span className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{weeklyStats.workoutsCount}</span>
+                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">Workouts</span>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                                <Flame className="w-4 h-4" />
+                            </div>
+                            <div className="flex flex-col justify-center min-w-0">
+                                <span className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{weeklyStats.totalKcal}</span>
+                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">kcal burned</span>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                                <Clock className="w-4 h-4" />
+                            </div>
+                            <div className="flex flex-col justify-center min-w-0">
+                                <span className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{weeklyStats.totalMinutes}m</span>
+                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">Active mins</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 {/* Responsive Tab Bar for all 4 Tabs */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 p-1 sm:p-1.5 bg-slate-100 dark:bg-[#0c241a] rounded-2xl border border-slate-200/50 dark:border-white/10 w-full">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 p-1.5 bg-slate-100 dark:bg-black/40 rounded-2xl border border-slate-200/70 dark:border-white/15 w-full">
                     <button
                         type="button"
                         onClick={() => setActiveTab('routines')}
-                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all ${activeTab === 'routines'
-                                ? 'bg-white dark:bg-emerald-600 text-slate-900 dark:text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-xs font-bold border transition-all ${activeTab === 'routines'
+                            ? 'option-active'
+                            : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
                             }`}
                     >
-                        <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0" />
+                        <Zap className={`w-4 h-4 shrink-0 ${activeTab === 'routines' ? 'text-white' : 'text-amber-500'}`} />
                         <span className="truncate">Routines</span>
                     </button>
                     <button
                         type="button"
                         onClick={() => setActiveTab('library')}
-                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all ${activeTab === 'library'
-                                ? 'bg-white dark:bg-emerald-600 text-slate-900 dark:text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-xs font-bold border transition-all ${activeTab === 'library'
+                            ? 'option-active'
+                            : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
                             }`}
                     >
-                        <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
+                        <BookOpen className={`w-4 h-4 shrink-0 ${activeTab === 'library' ? 'text-white' : 'text-emerald-500'}`} />
                         <span className="truncate">Exercises</span>
                     </button>
                     <button
                         type="button"
                         onClick={() => setActiveTab('custom')}
-                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all ${activeTab === 'custom'
-                                ? 'bg-white dark:bg-emerald-600 text-slate-900 dark:text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-xs font-bold border transition-all ${activeTab === 'custom'
+                            ? 'option-active'
+                            : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
                             }`}
                     >
-                        <SlidersHorizontal className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-500 shrink-0" />
+                        <SlidersHorizontal className={`w-4 h-4 shrink-0 ${activeTab === 'custom' ? 'text-white' : 'text-teal-500'}`} />
                         <span className="truncate">Custom Builder</span>
                     </button>
                     <button
                         type="button"
                         onClick={() => setActiveTab('activity')}
-                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all ${activeTab === 'activity'
-                                ? 'bg-white dark:bg-emerald-600 text-slate-900 dark:text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-xs font-bold border transition-all ${activeTab === 'activity'
+                            ? 'option-active'
+                            : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
                             }`}
                     >
-                        <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-500 shrink-0" />
+                        <BarChart3 className={`w-4 h-4 shrink-0 ${activeTab === 'activity' ? 'text-white' : 'text-sky-500'}`} />
                         <span className="truncate">My Logs {workoutHistory.length > 0 ? `(${workoutHistory.length})` : ''}</span>
                     </button>
                 </div>
@@ -1840,10 +2043,10 @@ export default function Workouts() {
                                     <button
                                         type="button"
                                         onClick={() => setActiveWorkout(recommendedRoutine)}
-                                        className={`w-full sm:w-auto px-5 sm:px-6 py-2.5 sm:py-3 rounded-2xl font-bold text-xs flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg ${isRoutineDoneToday(recommendedRoutine.id)
-                                            ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-emerald-400/30'
-                                            : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/30'
-                                        }`}
+                                        className={`w-full sm:w-auto px-5 py-2.5 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition-colors active:scale-95 shadow-sm border ${isRoutineDoneToday(recommendedRoutine.id)
+                                            ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/40'
+                                            : 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-500/30'
+                                            }`}
                                     >
                                         <Play className="w-4 h-4 fill-current" />
                                         <span>{isRoutineDoneToday(recommendedRoutine.id) ? 'Replay Workout (Done Today ✓)' : 'Start Workout (+15 🪙)'}</span>
@@ -1880,7 +2083,7 @@ export default function Workouts() {
                                 return (
                                     <div
                                         key={routine.id}
-                                        className={`card card-hover p-0 overflow-hidden rounded-2xl sm:rounded-3xl flex flex-col justify-between group border ${isDone ? 'border-emerald-500/60 dark:border-emerald-500/40 ring-1 ring-emerald-500/30' : 'border-slate-200/50 dark:border-white/10'} dark:bg-[#0c241a]/90`}
+                                        className={`card card-hover p-0 overflow-hidden rounded-2xl sm:rounded-3xl flex flex-col justify-between group border ${isDone ? 'border-emerald-500/60 dark:border-emerald-500/40 ring-1 ring-emerald-500/30' : 'border-slate-200/50 dark:border-white/10'} dark:bg-[#0E1B16]/90`}
                                     >
                                         {/* Edge-to-edge filled image without letterboxing */}
                                         <div className="relative h-44 sm:h-56 overflow-hidden w-full">
@@ -1989,7 +2192,7 @@ export default function Workouts() {
                             <div
                                 key={idx}
                                 onClick={() => setSelectedExercise(ex)}
-                                className="card card-hover p-0 overflow-hidden rounded-2xl cursor-pointer group border border-slate-200/50 dark:border-white/10 dark:bg-[#0c241a]/90"
+                                className="card card-hover p-0 overflow-hidden rounded-2xl cursor-pointer group border border-slate-200/50 dark:border-white/10 dark:bg-[#0E1B16]/90"
                             >
                                 <div className="h-32 sm:h-44 w-full relative overflow-hidden">
                                     <img
@@ -2059,7 +2262,7 @@ export default function Workouts() {
                         </div>
 
                         {filteredCustomRoutines.length === 0 ? (
-                            <div className="card p-8 sm:p-10 rounded-2xl sm:rounded-3xl border border-dashed border-slate-300 dark:border-white/10 text-center space-y-3 dark:bg-[#0c241a]/40">
+                            <div className="card p-8 sm:p-10 rounded-2xl sm:rounded-3xl border border-dashed border-slate-300 dark:border-white/10 text-center space-y-3 dark:bg-[#0E1B16]/40">
                                 <SlidersHorizontal className="w-10 h-10 sm:w-12 sm:h-12 text-slate-400 mx-auto" />
                                 <div className="space-y-1">
                                     <h4 className="text-sm font-bold text-slate-800 dark:text-white">
@@ -2088,7 +2291,7 @@ export default function Workouts() {
                                     return (
                                         <div
                                             key={routine.id}
-                                            className={`card card-hover p-0 overflow-hidden rounded-2xl sm:rounded-3xl flex flex-col justify-between group border ${isDone ? 'border-teal-500/60 dark:border-teal-500/40 ring-1 ring-teal-500/30' : 'border-slate-200/50 dark:border-white/10'} dark:bg-[#0c241a]/90`}
+                                            className={`card card-hover p-0 overflow-hidden rounded-2xl sm:rounded-3xl flex flex-col justify-between group border ${isDone ? 'border-teal-500/60 dark:border-teal-500/40 ring-1 ring-teal-500/30' : 'border-slate-200/50 dark:border-white/10'} dark:bg-[#0E1B16]/90`}
                                         >
                                             <div className="relative h-44 sm:h-56 overflow-hidden w-full">
                                                 <img
@@ -2217,7 +2420,7 @@ export default function Workouts() {
                     </div>
 
                     {/* COMPLETED WORKOUT LOGS FEED */}
-                    <div className="card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/50 dark:border-white/10 dark:bg-[#0c241a]/90 space-y-4">
+                    <div className="card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/50 dark:border-white/10 dark:bg-[#0E1B16]/90 space-y-4">
                         <div className="flex items-center justify-between">
                             <div className="space-y-0.5">
                                 <div className="flex items-center gap-2">
@@ -2313,7 +2516,7 @@ export default function Workouts() {
                     </div>
 
                     {/* How rewards work card */}
-                    <div className="card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/50 dark:border-white/10 dark:bg-[#0c241a]/90 space-y-3">
+                    <div className="card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/50 dark:border-white/10 dark:bg-[#0E1B16]/90 space-y-3">
                         <div className="flex items-center gap-3">
                             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center font-bold text-base sm:text-lg shrink-0">
                                 🪙

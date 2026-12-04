@@ -89,8 +89,9 @@ Route::get('/barcode/lookup/{barcode}',  [FoodController::class, 'barcodeLookup'
 Route::middleware('auth:sanctum')->group(function () {
 
     // Auth
-    Route::post('/logout', [AuthController::class, 'logout']);
-    Route::get('/me',      [AuthController::class, 'me']);
+    Route::post('/logout',          [AuthController::class, 'logout']);
+    Route::get('/me',               [AuthController::class, 'me']);
+    Route::post('/change-password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
     Route::post  ('/profile/photo', [AuthController::class, 'updatePhoto']);
     Route::delete('/profile/photo', [AuthController::class, 'deletePhoto']);
 
@@ -127,6 +128,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Progress Tracking
     Route::post('/log-progress',   [ProgressController::class, 'logProgress']);
     Route::get ('/analytics',      [ProgressController::class, 'analytics']);
+    Route::post('/kitchen-finder', [App\Http\Controllers\API\RecipeController::class, 'kitchenFinder'])->middleware('throttle:20,1');
 
     // HealthCoins
     Route::get ('/tokens',              [\App\Http\Controllers\API\TokenController::class, 'balance']);
@@ -143,6 +145,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Reports
     Route::get('/report/pdf',      [ReportController::class, 'downloadPDF']);
     Route::get('/report/summary',  [ReportController::class, 'summary']);
+    Route::post('/badges/seen',    [ReportController::class, 'markBadgesSeen']);
 
     // Subscription & Payment (Razorpay)
     Route::post('/payment/create-order', [\App\Http\Controllers\API\SubscriptionController::class, 'createOrder']);

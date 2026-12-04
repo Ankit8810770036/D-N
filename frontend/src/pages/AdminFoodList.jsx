@@ -1,26 +1,42 @@
-import React, { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import api from '../services/api';
-import { Utensils, Search, Plus, Trash2, Edit3, ArrowLeft, Flame, Scale } from 'lucide-react';
+import { Utensils, Search, Plus, Trash2, Edit3, ArrowLeft, Flame, Scale, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import AdminFoodModal from '../components/AdminFoodModal';
 import useDebounce from '../hooks/useDebounce';
 
+const PER_PAGE = 15;
+
 const AdminFoodList = () => {
     const queryClient = useQueryClient();
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearch = useDebounce(searchTerm, 250);
+    const [page, setPage] = useState(1);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingFood, setEditingFood] = useState(null);
 
-    const { data: foods, isLoading } = useQuery({
-        queryKey: ['adminFoods'],
+    useEffect(() => {
+        setPage(1);
+    }, [debouncedSearch]);
+
+    const { data: foodsPage, isLoading, isFetching } = useQuery({
+        queryKey: ['adminFoods', page, debouncedSearch],
         queryFn: async () => {
-            const response = await api.get('/foods?all=true');
+            const params = new URLSearchParams({
+                admin_view: '1',
+                page: String(page),
+                per_page: String(PER_PAGE),
+            });
+            if (debouncedSearch.trim()) {
+                params.set('search', debouncedSearch.trim());
+            }
+            const response = await api.get(`/foods?${params.toString()}`);
             return response.data;
         },
-        staleTime: 30 * 60 * 1000,
+        placeholderData: keepPreviousData,
+        staleTime: 5 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
 
@@ -31,20 +47,9 @@ const AdminFoodList = () => {
             }
             return api.post('/foods', formData);
         },
-        onSuccess: (response, variables) => {
-            const savedFood = response.data;
-            const wasEditing = !!variables.editingFood;
-
-            // Immediately update the cache with the server's fresh data
-            queryClient.setQueryData(['adminFoods'], (oldData) => {
-                if (!Array.isArray(oldData)) return oldData;
-                if (wasEditing) {
-                    return oldData.map(f => f.id === savedFood.id ? savedFood : f);
-                }
-                return [savedFood, ...oldData];
-            });
-
-            toast.success(wasEditing ? 'Food updated' : 'Food added');
+        onSuccess: (_, variables) => {
+            queryClient.invalidateQueries({ queryKey: ['adminFoods'] });
+            toast.success(variables.editingFood ? 'Food updated' : 'Food added');
             handleCloseModal();
         },
         onError: (err) => {
@@ -56,11 +61,8 @@ const AdminFoodList = () => {
         mutationFn: async (foodId) => {
             return api.delete(`/foods/${foodId}`);
         },
-        onSuccess: (_, foodId) => {
-            queryClient.setQueryData(['adminFoods'], (oldData) => {
-                if (!Array.isArray(oldData)) return oldData;
-                return oldData.filter(f => f.id !== foodId);
-            });
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['adminFoods'] });
             toast.success('Food item deleted');
         }
     });
@@ -69,11 +71,20 @@ const AdminFoodList = () => {
     const handleEdit = (food) => { setEditingFood(food); setIsModalOpen(true); };
     const handleCloseModal = () => { setIsModalOpen(false); setEditingFood(null); };
 
-    const foodItems = Array.isArray(foods) ? foods : (foods?.data || []);
-    const filteredFoods = foodItems?.filter(food =>
-        food.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-        food.brand?.toLowerCase().includes(debouncedSearch.toLowerCase())
-    );
+    const foodItems = Array.isArray(foodsPage) ? foodsPage : (foodsPage?.data || []);
+    const currentPage = foodsPage?.current_page ?? page;
+    const lastPage = foodsPage?.last_page ?? 1;
+    const totalItems = foodsPage?.total ?? foodItems.length;
+    const fromItem = foodsPage?.from ?? (foodItems.length > 0 ? 1 : 0);
+    const toItem = foodsPage?.to ?? foodItems.length;
+
+    const getPageNumbers = () => {
+        const pages = [];
+        const start = Math.max(1, currentPage - 2);
+        const end = Math.min(lastPage, currentPage + 2);
+        for (let i = start; i <= end; i++) pages.push(i);
+        return pages;
+    };
 
     if (isLoading) {
         return (
@@ -132,7 +143,7 @@ const AdminFoodList = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50 dark:divide-white/5">
-                            {filteredFoods?.map((food) => (
+                            {foodItems?.map((food) => (
                                 <tr key={food.id} className="hover:bg-green-50/40 dark:hover:bg-white/5 transition-colors">
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-3">
@@ -196,13 +207,65 @@ const AdminFoodList = () => {
                         </tbody>
                     </table>
 
-                    {filteredFoods?.length === 0 && (
+                    {foodItems?.length === 0 && (
                         <div className="flex flex-col items-center py-16 gap-3 text-gray-400">
                             <Utensils className="w-10 h-10 opacity-30" />
-                            <p className="text-sm font-medium">No foods found matching "{searchTerm}"</p>
+                            <p className="text-sm font-medium">
+                                {searchTerm ? `No foods found matching "${searchTerm}"` : 'No foods in database yet'}
+                            </p>
                         </div>
                     )}
                 </div>
+
+                {/* Pagination Bar */}
+                {totalItems > 0 && (
+                    <div className="px-4 sm:px-6 py-4 border-t border-[#DCE8E1] dark:border-[#1B332A] flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <p className="text-xs text-[#647D71] dark:text-[#678578] font-medium tabular-nums">
+                            Showing <span className="font-bold text-[#0B1F17] dark:text-[#ECF7F1]">{fromItem}–{toItem}</span> of{' '}
+                            <span className="font-bold text-[#0B1F17] dark:text-[#ECF7F1]">{totalItems}</span> foods
+                            {isFetching && <span className="ml-2 text-[#047857] dark:text-[#34D399]">Updating…</span>}
+                        </p>
+
+                        {lastPage > 1 && (
+                            <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                                <button
+                                    type="button"
+                                    onClick={() => setPage(p => Math.max(1, p - 1))}
+                                    disabled={currentPage <= 1}
+                                    className="min-h-[40px] px-3 rounded-xl border border-[#DCE8E1] dark:border-[#1B332A] bg-[#EEF5F1] dark:bg-[#14271F] text-[#0B1F17] dark:text-[#ECF7F1] text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#047857]/40 dark:hover:border-[#34D399]/40 transition-colors"
+                                >
+                                    <ChevronLeft className="w-4 h-4" />
+                                    <span className="hidden min-[400px]:inline">Prev</span>
+                                </button>
+
+                                {getPageNumbers().map((num) => (
+                                    <button
+                                        key={num}
+                                        type="button"
+                                        onClick={() => setPage(num)}
+                                        className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl border text-xs font-bold tabular-nums transition-colors ${
+                                            num === currentPage
+                                                ? 'bg-[#047857] text-white border-[#047857] dark:bg-[#34D399] dark:text-[#04130D] dark:border-[#34D399]'
+                                                : 'bg-[#EEF5F1] dark:bg-[#14271F] border-[#DCE8E1] dark:border-[#1B332A] text-[#4B6358] dark:text-[#93AFA2] hover:text-[#0B1F17] dark:hover:text-[#ECF7F1]'
+                                        }`}
+                                    >
+                                        {num}
+                                    </button>
+                                ))}
+
+                                <button
+                                    type="button"
+                                    onClick={() => setPage(p => Math.min(lastPage, p + 1))}
+                                    disabled={currentPage >= lastPage}
+                                    className="min-h-[40px] px-3 rounded-xl border border-[#DCE8E1] dark:border-[#1B332A] bg-[#EEF5F1] dark:bg-[#14271F] text-[#0B1F17] dark:text-[#ECF7F1] text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#047857]/40 dark:hover:border-[#34D399]/40 transition-colors"
+                                >
+                                    <span className="hidden min-[400px]:inline">Next</span>
+                                    <ChevronRight className="w-4 h-4" />
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             <AdminFoodModal

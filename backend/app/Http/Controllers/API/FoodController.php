@@ -32,10 +32,14 @@ class FoodController extends Controller
             $query->whereNull('user_id');
         }
 
-        if ($request->has('search')) {
-            $query->where('name', 'like', '%' . $request->search . '%');
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                  ->orWhere('category', 'like', '%' . $search . '%');
+            });
         }
-        if ($request->has('category')) {
+        if ($request->filled('category')) {
             $query->where('category', $request->category);
         }
         if ($request->has('is_veg')) {
@@ -49,7 +53,9 @@ class FoodController extends Controller
             return response()->json($query->latest()->limit(150)->get());
         }
 
-        return response()->json($query->latest()->paginate(20));
+        $perPage = min(max((int) $request->input('per_page', 20), 5), 50);
+
+        return response()->json($query->latest()->paginate($perPage));
     }
 
     public function store(Request $request)

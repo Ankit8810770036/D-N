@@ -72,7 +72,7 @@ export default function InstallPrompt() {
 
   return (
     <div className="fixed bottom-6 left-4 right-4 md:left-auto md:right-6 md:max-w-sm z-50 animate-bounce-in">
-      <div className="bg-gradient-to-r from-emerald-950 via-gray-900 to-emerald-900 border border-emerald-500/30 rounded-3xl p-4 shadow-2xl backdrop-blur-xl flex items-center gap-3.5 text-white">
+      <div className="bg-[#0E1B16] border border-emerald-500/30 rounded-xl p-4 shadow-2xl backdrop-blur-xl flex items-center gap-3.5 text-white">
         {/* App Icon */}
         <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center flex-shrink-0 shadow-inner">
           <img src="/favicon.svg" alt="Metrivita Icon" className="w-8 h-8" />
@@ -96,7 +96,7 @@ export default function InstallPrompt() {
           <button
             onClick={handleInstallClick}
             id="pwa-install-banner-btn"
-            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-gray-950 font-bold text-xs shadow-lg shadow-emerald-500/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-gray-950 font-bold text-xs shadow-lg shadow-emerald-500/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             Install

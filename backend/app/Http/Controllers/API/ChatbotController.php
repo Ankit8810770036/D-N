@@ -98,6 +98,9 @@ class ChatbotController extends Controller
             "7. DYNAMIC SUGGESTIONS: At the very end, include exactly 2 short dynamic follow-up suggestions formatted as:\n\nSuggestions:\n• [Short follow-up question 1]\n• [Short follow-up question 2]";
 
         $hasImage = $request->filled('image') && $request->filled('mime_type');
+        $msgLower = strtolower($message);
+        $isMealLogIntent = !$hasImage && (bool) preg_match('/\b(ate|had|eaten|eat|drank|drink|breakfast|lunch|dinner|snack|log|khaya|khai|khayi|piya|pi|liya|nashta|subah|raat|dopahar)\b/i', $msgLower);
+
         if ($hasImage) {
             $contextPrompt .= "\nFOOD PHOTO ANALYSIS INSTRUCTIONS:\n" .
                 "The user has uploaded a photo of their food.\n" .
@@ -107,6 +110,13 @@ class ChatbotController extends Controller
                 "4. At the end, ask: 'Did you eat this food today?'\n" .
                 "5. CRITICAL: On the very last line of your response, output this machine tag formatted exactly like this:\n" .
                 "[FOOD_METRICS: name=Dish Name, calories=280, protein=9.5, carbs=32, fat=12, portion=1 bowl (150g)]";
+        } elseif ($isMealLogIntent) {
+            $contextPrompt .= "\nMEAL LOGGING INSTRUCTIONS (ENGLISH & HINGLISH):\n" .
+                "The user may describe what they ate or drank in English or Hinglish (e.g. '2 aloo parathas and 1 cup chai', 'maine 2 roti dal khaya').\n" .
+                "1. Understand both English and Hinglish food names and quantities accurately.\n" .
+                "2. State the combined estimated calories (kcal), protein (g), carbs (g), and fat (g) for the mentioned items.\n" .
+                "3. At the very end (on the last line), output this machine tag formatted exactly like this so they can log it in 1 tap:\n" .
+                "[FOOD_METRICS: name=Combined Meal Name, calories=350, protein=10, carbs=45, fat=12, portion=as described]";
         }
 
         $reply = $this->nvidia->generateContent($parts, $contextPrompt);

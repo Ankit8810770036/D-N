@@ -8,7 +8,7 @@ export default function AuthNavbar() {
     const path = location.pathname
 
     return (
-        <header className="fixed top-0 left-0 right-0 h-14 sm:h-16 z-50 bg-white dark:bg-[#081c15] border-b border-slate-200/80 dark:border-white/10 px-3 sm:px-8 flex items-center justify-between transition-colors duration-300 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
+        <header className="fixed top-0 left-0 right-0 h-14 sm:h-16 z-50 bg-white dark:bg-[#060E0B] border-b border-slate-200/80 dark:border-white/10 px-3 sm:px-8 flex items-center justify-between transition-colors duration-300 shadow-[0_1px_3px_rgba(0,0,0,0.05)]">
             {/* Brand Logo & Name */}
             <Link to="/" className="flex items-center gap-2 group">
                 <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1b4332] via-[#2d6a4f] to-[#40916c] flex items-center justify-center text-lg sm:text-xl shadow-md shadow-emerald-900/20 group-hover:scale-105 transition-transform">
@@ -53,7 +53,7 @@ export default function AuthNavbar() {
                         </span>
                         <Link
                             to="/register"
-                            className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-emerald-700/20 transition-all hover:scale-105 active:scale-95"
+                            className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-emerald-700/20 transition-all hover:scale-105 active:scale-95"
                         >
                             <span>Sign Up</span>
                             <ArrowRight className="w-3.5 h-3.5" />
@@ -68,7 +68,7 @@ export default function AuthNavbar() {
                         </span>
                         <Link
                             to="/login"
-                            className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-emerald-700/20 transition-all hover:scale-105 active:scale-95"
+                            className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-md shadow-emerald-700/20 transition-all hover:scale-105 active:scale-95"
                         >
                             <span>Sign In</span>
                             <ArrowRight className="w-3.5 h-3.5" />

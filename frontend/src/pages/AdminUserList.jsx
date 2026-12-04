@@ -1,23 +1,56 @@
-import React from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Users, Shield, Crown, Mail, ArrowLeft, Trash2 } from 'lucide-react';
+import { Users, Shield, Crown, Mail, ArrowLeft, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import UserAvatar from '../components/UserAvatar';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import useDebounce from '../hooks/useDebounce';
+
+const PER_PAGE = 15;
 
 const AdminUserList = () => {
     const { user: currentUser } = useAuth();
     const queryClient = useQueryClient();
+    const [searchTerm, setSearchTerm] = useState('');
+    const debouncedSearch = useDebounce(searchTerm, 250);
+    const [page, setPage] = useState(1);
 
-    const { data: users, isLoading } = useQuery({
-        queryKey: ['adminUsers'],
+    useEffect(() => {
+        setPage(1);
+    }, [debouncedSearch]);
+
+    const { data: usersPage, isLoading, isFetching } = useQuery({
+        queryKey: ['adminUsers', page, debouncedSearch],
         queryFn: async () => {
-            const response = await api.get('/admin/users');
+            const params = new URLSearchParams({
+                page: String(page),
+                per_page: String(PER_PAGE),
+            });
+            if (debouncedSearch.trim()) {
+                params.set('search', debouncedSearch.trim());
+            }
+            const response = await api.get(`/admin/users?${params.toString()}`);
             return response.data;
-        }
+        },
+        placeholderData: keepPreviousData,
     });
+
+    const userItems = Array.isArray(usersPage) ? usersPage : (usersPage?.data || []);
+    const currentPage = usersPage?.current_page ?? page;
+    const lastPage = usersPage?.last_page ?? 1;
+    const totalItems = usersPage?.total ?? userItems.length;
+    const fromItem = usersPage?.from ?? (userItems.length > 0 ? 1 : 0);
+    const toItem = usersPage?.to ?? userItems.length;
+
+    const getPageNumbers = () => {
+        const pages = [];
+        const start = Math.max(1, currentPage - 2);
+        const end = Math.min(lastPage, currentPage + 2);
+        for (let i = start; i <= end; i++) pages.push(i);
+        return pages;
+    };
 
     const updateMutation = useMutation({
         mutationFn: async ({ userId, data }) => {
@@ -55,7 +88,7 @@ const AdminUserList = () => {
         <div className="space-y-6 pb-20 animate-fade-in">
 
             {/* Page Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     <Link to="/admin" className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors">
                         <ArrowLeft className="w-5 h-5 text-gray-500 dark:text-gray-400" />
@@ -65,9 +98,21 @@ const AdminUserList = () => {
                         <p className="page-subtitle text-sm mt-0">Control roles and subscription levels</p>
                     </div>
                 </div>
-                <div className="badge badge-green flex items-center gap-2 px-4 py-2">
-                    <Users className="w-4 h-4" />
-                    <span>{users?.length} Registered</span>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="relative">
+                        <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                            type="text"
+                            placeholder="Search name or email..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="input-field pl-10 py-2.5 text-sm w-full sm:w-60"
+                        />
+                    </div>
+                    <div className="badge badge-green flex items-center justify-center gap-2 px-4 py-2 shrink-0">
+                        <Users className="w-4 h-4" />
+                        <span>{totalItems} Registered</span>
+                    </div>
                 </div>
             </div>
 
@@ -85,7 +130,7 @@ const AdminUserList = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50 dark:divide-white/5">
-                            {users?.map((user) => (
+                            {userItems.map((user) => (
                                 <tr key={user.id} className="hover:bg-green-50/40 dark:hover:bg-white/5 transition-colors">
                                     <td className="px-6 py-4">
                                         <div className="flex items-center gap-3">
@@ -197,7 +242,66 @@ const AdminUserList = () => {
                             ))}
                         </tbody>
                     </table>
+
+                    {userItems.length === 0 && (
+                        <div className="flex flex-col items-center py-16 gap-3 text-gray-400">
+                            <Users className="w-10 h-10 opacity-30" />
+                            <p className="text-sm font-medium">
+                                {searchTerm ? `No users found matching "${searchTerm}"` : 'No registered users yet'}
+                            </p>
+                        </div>
+                    )}
                 </div>
+
+                {/* Pagination Bar */}
+                {totalItems > 0 && (
+                    <div className="px-4 sm:px-6 py-4 border-t border-[#DCE8E1] dark:border-[#1B332A] flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <p className="text-xs text-[#647D71] dark:text-[#678578] font-medium tabular-nums">
+                            Showing <span className="font-bold text-[#0B1F17] dark:text-[#ECF7F1]">{fromItem}–{toItem}</span> of{' '}
+                            <span className="font-bold text-[#0B1F17] dark:text-[#ECF7F1]">{totalItems}</span> users
+                            {isFetching && <span className="ml-2 text-[#047857] dark:text-[#34D399]">Updating…</span>}
+                        </p>
+
+                        {lastPage > 1 && (
+                            <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                                <button
+                                    type="button"
+                                    onClick={() => setPage(p => Math.max(1, p - 1))}
+                                    disabled={currentPage <= 1}
+                                    className="min-h-[40px] px-3 rounded-xl border border-[#DCE8E1] dark:border-[#1B332A] bg-[#EEF5F1] dark:bg-[#14271F] text-[#0B1F17] dark:text-[#ECF7F1] text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#047857]/40 dark:hover:border-[#34D399]/40 transition-colors"
+                                >
+                                    <ChevronLeft className="w-4 h-4" />
+                                    <span className="hidden min-[400px]:inline">Prev</span>
+                                </button>
+
+                                {getPageNumbers().map((num) => (
+                                    <button
+                                        key={num}
+                                        type="button"
+                                        onClick={() => setPage(num)}
+                                        className={`min-w-[40px] min-h-[40px] px-2.5 rounded-xl border text-xs font-bold tabular-nums transition-colors ${
+                                            num === currentPage
+                                                ? 'bg-[#047857] text-white border-[#047857] dark:bg-[#34D399] dark:text-[#04130D] dark:border-[#34D399]'
+                                                : 'bg-[#EEF5F1] dark:bg-[#14271F] border-[#DCE8E1] dark:border-[#1B332A] text-[#4B6358] dark:text-[#93AFA2] hover:text-[#0B1F17] dark:hover:text-[#ECF7F1]'
+                                        }`}
+                                    >
+                                        {num}
+                                    </button>
+                                ))}
+
+                                <button
+                                    type="button"
+                                    onClick={() => setPage(p => Math.min(lastPage, p + 1))}
+                                    disabled={currentPage >= lastPage}
+                                    className="min-h-[40px] px-3 rounded-xl border border-[#DCE8E1] dark:border-[#1B332A] bg-[#EEF5F1] dark:bg-[#14271F] text-[#0B1F17] dark:text-[#ECF7F1] text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:border-[#047857]/40 dark:hover:border-[#34D399]/40 transition-colors"
+                                >
+                                    <span className="hidden min-[400px]:inline">Next</span>
+                                    <ChevronRight className="w-4 h-4" />
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );

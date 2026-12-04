@@ -70,7 +70,7 @@ const AdminRecipeModal = ({ isOpen, onClose, onSave, recipe = null, loading = fa
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-[#0d2b1f] w-full max-w-2xl rounded-[2rem] shadow-2xl shadow-black/20 overflow-hidden flex flex-col max-h-[90dvh] landscape:max-h-[95dvh] border border-slate-200 dark:border-white/10">
+            <div className="bg-white dark:bg-[#0E1B16] w-full max-w-2xl rounded-[2rem] shadow-2xl shadow-black/20 overflow-hidden flex flex-col max-h-[90dvh] landscape:max-h-[95dvh] border border-slate-200 dark:border-white/10">
 
                 {/* Header */}
                 <div className="px-7 pt-7 pb-5 flex items-center justify-between border-b border-slate-200 dark:border-white/10">
@@ -174,7 +174,7 @@ const AdminRecipeModal = ({ isOpen, onClose, onSave, recipe = null, loading = fa
 
                             {/* Dropdown */}
                             {foodResults?.length > 0 && (
-                                <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#0d2b1f] border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl z-20 max-h-48 overflow-y-auto">
+                                <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-[#0E1B16] border border-slate-200 dark:border-white/10 rounded-2xl shadow-xl z-20 max-h-48 overflow-y-auto">
                                     {foodResults.map(food => (
                                         <button
                                             key={food.id}
@@ -201,7 +201,7 @@ const AdminRecipeModal = ({ isOpen, onClose, onSave, recipe = null, loading = fa
                                         type="number"
                                         value={ing.quantity}
                                         onChange={e => updateIngredient(ing.food_id, 'quantity', e.target.value)}
-                                        className="w-20 px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-500/20 text-slate-800 dark:text-white/90 font-medium"
+                                        className="w-20 px-2 py-1.5 bg-white dark:bg-[#0E1B16] border border-slate-200 dark:border-white/10 rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-500/20 text-slate-800 dark:text-white/90 font-medium"
                                     />
                                     <select
                                         value={ing.unit}

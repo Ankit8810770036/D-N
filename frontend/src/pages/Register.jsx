@@ -55,7 +55,7 @@ export default function Register() {
     }
 
     return (
-        <div className="min-h-[100dvh] lg:h-[100dvh] w-full relative flex flex-col items-center justify-center font-outfit bg-cover bg-center bg-slate-50 dark:bg-[#081c15] overflow-y-auto lg:overflow-hidden pt-18 sm:pt-20 pb-8 px-4 sm:px-6 lg:px-8 transition-colors duration-300" style={{ backgroundImage: "url('https://images.unsplash.com/photo-1498837167922-41c3735b2385?auto=format&fit=crop&q=80')" }}>
+        <div className="min-h-[100dvh] lg:h-[100dvh] w-full relative flex flex-col items-center justify-center font-outfit bg-cover bg-center bg-slate-50 dark:bg-[#060E0B] overflow-y-auto lg:overflow-hidden pt-18 sm:pt-20 pb-8 px-4 sm:px-6 lg:px-8 transition-colors duration-300" style={{ backgroundImage: "url('https://images.unsplash.com/photo-1498837167922-41c3735b2385?auto=format&fit=crop&q=80')" }}>
             {/* Top Auth Navbar */}
             <AuthNavbar />
 
@@ -79,7 +79,7 @@ export default function Register() {
                     </div>
                     <h1 className="text-5xl xl:text-6xl 2xl:text-7xl font-black leading-[1.08] tracking-tight mb-4">
                         Your health journey, <br />
-                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600 dark:from-green-400 dark:to-emerald-500">beautifully planned.</span>
+                        <span className="text-transparent bg-clip-text bg-emerald-700 dark:from-green-400 dark:to-emerald-500">beautifully planned.</span>
                     </h1>
                     <p className="text-base xl:text-lg text-slate-600 dark:text-white/70 font-medium max-w-lg mb-6 leading-relaxed">
                         Join our exclusive platform to get AI-powered meal prep, customized trajectories, and real-time nutritional analytics.
@@ -102,7 +102,7 @@ export default function Register() {
                     <div className="bg-white/90 dark:bg-white/[0.04] backdrop-blur-2xl border border-slate-200/90 dark:border-white/15 p-6 sm:p-9 rounded-3xl sm:rounded-[2rem] shadow-2xl shadow-slate-200/70 dark:shadow-[0_0_60px_rgba(0,0,0,0.5)] relative overflow-hidden transition-colors duration-300">
                         
                         {/* Decorative Top Gradient Line */}
-                        <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-500 to-teal-600 dark:from-green-400 dark:to-emerald-600"></div>
+                        <div className="absolute top-0 left-0 w-full h-1 bg-emerald-700 dark:from-green-400 dark:to-emerald-600"></div>
 
                         {/* Brand Header */}
                         <div className="text-center mb-5 relative z-10">
@@ -193,7 +193,7 @@ export default function Register() {
                                             </div>
                                         </div>
                                     </div>
-                                    <button type="button" onClick={handleNextStep} className="w-full py-3.5 sm:py-4 mt-1 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white/90 dark:text-[#081c15] font-black rounded-2xl hover:scale-[1.01] active:scale-[0.98] transition-all uppercase tracking-wider text-xs sm:text-sm h-12 sm:h-14 shadow-xl">
+                                    <button type="button" onClick={handleNextStep} className="w-full py-3.5 sm:py-4 mt-1 bg-slate-900 hover:bg-slate-800 text-white dark:bg-white/90 dark:text-[#060E0B] font-black rounded-2xl hover:scale-[1.01] active:scale-[0.98] transition-all uppercase tracking-wider text-xs sm:text-sm h-12 sm:h-14 shadow-xl">
                                         Continue →
                                     </button>
                                 </div>
@@ -239,7 +239,7 @@ export default function Register() {
                                     </div>
                                     <div className="flex gap-3 pt-2">
                                         <button type="button" onClick={() => setStep(1)} className="px-6 py-3 bg-slate-100 hover:bg-slate-200 dark:bg-black/60 backdrop-blur-md border border-slate-300 dark:border-white/20 text-slate-800 dark:text-white font-bold rounded-2xl transition-all uppercase tracking-wider text-xs sm:text-sm h-12 sm:h-14 shadow-xs dark:shadow-inner">Back</button>
-                                        <button type="submit" disabled={loading} className="flex-1 py-3 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-black rounded-2xl hover:scale-[1.01] active:scale-[0.98] transition-all shadow-xl shadow-emerald-700/25 uppercase tracking-wider text-xs sm:text-sm flex justify-center items-center h-12 sm:h-14">
+                                        <button type="submit" disabled={loading} className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl hover:scale-[1.01] active:scale-[0.98] transition-all shadow-xl shadow-emerald-700/25 uppercase tracking-wider text-xs sm:text-sm flex justify-center items-center h-12 sm:h-14">
                                             {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Create Account 🎉'}
                                         </button>
                                     </div>

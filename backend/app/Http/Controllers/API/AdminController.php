@@ -28,9 +28,21 @@ class AdminController extends Controller
         return response()->json($stats);
     }
 
-    public function getUsers()
+    public function getUsers(Request $request)
     {
-        return response()->json(User::with('profile')->latest()->get());
+        $query = User::with('profile')->latest();
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', '%' . $search . '%')
+                  ->orWhere('email', 'like', '%' . $search . '%');
+            });
+        }
+
+        $perPage = min(max((int) $request->input('per_page', 15), 5), 50);
+
+        return response()->json($query->paginate($perPage));
     }
 
     public function updateUser(Request $request, User $user)

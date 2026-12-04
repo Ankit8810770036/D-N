@@ -4,18 +4,12 @@ import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import BarcodeScanner from '../components/BarcodeScanner'
-import { Scan, Lock, Sparkles, Calendar, Zap, RefreshCw, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Check } from 'lucide-react'
+import { Scan, Lock, Sparkles, Calendar, Zap, RefreshCw, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Check, Sunrise, Sun, Coffee, Moon, Apple } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 
-const mealIcons = { breakfast: '🌅', lunch: '☀️', snack: '🫐', dinner: '🌙' }
+const mealIcons = { breakfast: Sunrise, lunch: Sun, snack: Coffee, dinner: Moon }
 const mealLabels = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' }
-const mealDescriptions = {
-    breakfast: 'Poha, Idli Sambhar, Moong Chilla, Eggs Bhurji, Oats & Fresh Fruits',
-    lunch: 'Balanced Thali: Phulkas / Basmati Rice + Dal / Paneer / Chicken + Sabzi',
-    snack: 'Roasted Makhana, Bhuna Chana, Sprouts Chaat, Chaas & Green Tea',
-    dinner: 'Light & Nutritious: Rotis / Khichdi + Dal / Soya / Paneer + Salad'
-}
 
 export default function Planner() {
     const queryClient = useQueryClient()
@@ -28,7 +22,7 @@ export default function Planner() {
     const [date, setDate] = useState(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0])
     const [isScannerOpen, setIsScannerOpen] = useState(false)
     const [showCustomFoodModal, setShowCustomFoodModal] = useState(false)
-    
+
     useBodyScrollLock(showAiWeeklyModal || showCustomFoodModal)
     const [customFoodForm, setCustomFoodForm] = useState({
         name: '', calories: '', protein: '', carbs: '', fat: '',
@@ -36,7 +30,7 @@ export default function Planner() {
     })
 
     const todayStr = useMemo(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0], [])
-    
+
     // Limits: Past 30 days and Future 30 days (1 month)
     const minDate = useMemo(() => {
         const d = new Date()
@@ -80,18 +74,27 @@ export default function Planner() {
         return list
     }, [date, todayStr, minDate, maxDate])
 
-    async function generatePlan() {
+    async function generatePlan(focusNutrients = null) {
         if (isPastDate) {
             toast.error('Meal plans cannot be generated for past dates. Please select today or a future date.')
             return
         }
         setLoading(true)
         try {
-            await api.post('/generate-plan', { date })
+            const payload = { date }
+            if (Array.isArray(focusNutrients) && focusNutrients.length > 0) {
+                payload.focus_nutrients = focusNutrients
+            }
+            const res = await api.post('/generate-plan', payload)
             queryClient.invalidateQueries({ queryKey: ['mealPlan'] })
             queryClient.invalidateQueries({ queryKey: ['groceryList'] })
             queryClient.invalidateQueries({ queryKey: ['grocery-list'] })
-            toast.success(`Meal plan generated for ${date}! 🍽️`)
+            const focused = res.data?.focused_on
+            toast.success(
+                focused?.length > 0
+                    ? `Meal plan generated & boosted for ${focused.join(', ').toUpperCase()}!`
+                    : `Meal plan generated for ${date}! 🍽️`
+            )
         } catch (err) {
             toast.error(err.response?.data?.message || 'Failed to generate plan.')
         } finally {
@@ -241,94 +244,115 @@ export default function Planner() {
             {/* Header */}
             <div className="page-header flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                    <h1 className="page-title flex items-center gap-2">
-                        <span>Diet Planner</span>
-                        <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20">
-                            Slot-Balanced 🥗
-                        </span>
-                    </h1>
-                    <p className="page-subtitle">AI-powered meal plans with strict authentic slot balance (Breakfast, Lunch, Snacks, Dinner)</p>
+                    <h1 className="page-title">Diet Planner</h1>
+                    <p className="page-subtitle">Daily meal plan and nutrition breakdown</p>
                 </div>
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full md:w-auto">
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full md:w-auto">
                     <button
                         onClick={() => setShowAiWeeklyModal(true)}
-                        className="col-span-2 sm:col-span-1 h-10 sm:h-11 px-3.5 sm:px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-sm hover:shadow-md transition-transform flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
+                        className="col-span-2 sm:col-span-1 btn-primary whitespace-nowrap"
                     >
-                        <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 animate-pulse" />
+                        <Sparkles className="w-4 h-4 shrink-0" />
                         <span>AI Weekly Plan</span>
                     </button>
                     <button
                         onClick={() => setShowCustomFoodModal(true)}
-                        className="h-10 sm:h-11 px-3 sm:px-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/40 text-orange-600 dark:text-orange-400 rounded-xl font-bold text-xs sm:text-sm hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-transform flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
+                        className="btn-secondary whitespace-nowrap"
                     >
-                        <span className="shrink-0 text-sm">🍎</span>
+                        <Apple className="w-4 h-4 text-orange-500 shrink-0" />
                         <span>Custom Food</span>
-                        {!isPremium && <Lock className="w-3 h-3 text-orange-400 shrink-0" title="Premium feature" />}
+                        {!isPremium && <Lock className="w-3 h-3 text-amber-500 shrink-0" title="Premium feature" />}
                     </button>
                     <button
                         onClick={() => setIsScannerOpen(true)}
-                        className="h-10 sm:h-11 px-3 sm:px-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-emerald-600 dark:text-emerald-400 rounded-xl font-bold text-xs sm:text-sm hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-transform flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-95"
+                        className="btn-secondary whitespace-nowrap"
                     >
-                        <Scan className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                        <Scan className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         <span>Barcode Scan</span>
                     </button>
                 </div>
             </div>
 
-            {/* 7-Day Quick Strip Navigator */}
-            <div className="card p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        <span className="text-sm font-bold text-slate-800 dark:text-white">
+            {/* Unified Date Navigator & Quick Actions */}
+            <div className="card p-4 sm:p-5 space-y-4">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="text-sm sm:text-base font-bold text-slate-800 dark:text-white">
                             {new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', weekday: 'long' })}
                         </span>
+                        {isPastDate && (
+                            <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 rounded-full font-semibold inline-flex items-center gap-1">
+                                <Lock className="w-2.5 h-2.5" /> Read-Only
+                            </span>
+                        )}
                     </div>
-                    <div className="flex items-center gap-1">
-                        <button
-                            onClick={() => {
-                                if (date <= minDate) return
-                                const prev = new Date(date)
-                                prev.setDate(prev.getDate() - 1)
-                                setDate(prev.toISOString().split('T')[0])
-                            }}
-                            disabled={date <= minDate}
-                            className={`p-1.5 rounded-xl transition-colors ${
-                                date <= minDate
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex items-center gap-1 bg-slate-100/80 dark:bg-white/5 p-1 rounded-xl border border-slate-200/70 dark:border-white/10">
+                            <button
+                                onClick={() => {
+                                    if (date <= minDate) return
+                                    const prev = new Date(date)
+                                    prev.setDate(prev.getDate() - 1)
+                                    setDate(prev.toISOString().split('T')[0])
+                                }}
+                                disabled={date <= minDate}
+                                className={`p-1.5 rounded-lg transition-colors ${date <= minDate
                                     ? 'text-slate-300 dark:text-white/20 cursor-not-allowed'
-                                    : 'text-slate-500 hover:bg-slate-100 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white'
-                            }`}
-                            title={date <= minDate ? 'Limited to past 30 days' : 'Previous Day'}
-                        >
-                            <ChevronLeft className="w-4 h-4" />
-                        </button>
-                        <button
-                            onClick={() => setDate(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0])}
-                            className="px-3 py-1 text-xs font-bold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-all"
-                        >
-                            Today
-                        </button>
-                        <button
-                            onClick={() => {
-                                if (date >= maxDate) return
-                                const next = new Date(date)
-                                next.setDate(next.getDate() + 1)
-                                setDate(next.toISOString().split('T')[0])
-                            }}
-                            disabled={date >= maxDate}
-                            className={`p-1.5 rounded-xl transition-colors ${
-                                date >= maxDate
+                                    : 'text-slate-600 hover:bg-white dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white'
+                                    }`}
+                                title={date <= minDate ? 'Limited to past 30 days' : 'Previous Day'}
+                            >
+                                <ChevronLeft className="w-4 h-4" />
+                            </button>
+                            <button
+                                onClick={() => setDate(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0])}
+                                className="px-2.5 py-1 text-xs font-bold rounded-lg bg-white dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 shadow-2xs transition-all"
+                            >
+                                Today
+                            </button>
+                            <button
+                                onClick={() => {
+                                    if (date >= maxDate) return
+                                    const next = new Date(date)
+                                    next.setDate(next.getDate() + 1)
+                                    setDate(next.toISOString().split('T')[0])
+                                }}
+                                disabled={date >= maxDate}
+                                className={`p-1.5 rounded-lg transition-colors ${date >= maxDate
                                     ? 'text-slate-300 dark:text-white/20 cursor-not-allowed'
-                                    : 'text-slate-500 hover:bg-slate-100 dark:text-white/60 dark:hover:bg-white/10 dark:hover:text-white'
-                            }`}
-                            title={date >= maxDate ? 'Limited to 30 days in advance' : 'Next Day'}
+                                    : 'text-slate-600 hover:bg-white dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white'
+                                    }`}
+                                title={date >= maxDate ? 'Limited to 30 days in advance' : 'Next Day'}
+                            >
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <input
+                            type="date"
+                            min={minDate}
+                            max={maxDate}
+                            value={date}
+                            onChange={e => setDate(e.target.value)}
+                            aria-label="Jump to Date"
+                            className="input-field py-1.5 px-3 text-xs sm:text-sm w-auto"
+                        />
+
+                        <button
+                            onClick={() => generatePlan()}
+                            disabled={loading || aiWeeklyLoading || isPastDate}
+                            className={`btn-secondary whitespace-nowrap inline-flex items-center gap-1.5 py-2 px-3.5 text-xs sm:text-sm ${isPastDate ? 'opacity-60 cursor-not-allowed' : ''}`}
+                            title={isPastDate ? 'Cannot generate meal plans for past dates' : 'Generate single day meal plan'}
                         >
-                            <ChevronRight className="w-4 h-4" />
+                            {loading ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" /> : isPastDate ? <Lock className="w-3.5 h-3.5 text-slate-400" /> : <RefreshCw className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />}
+                            <span>{loading ? 'Generating...' : isPastDate ? 'Read Only' : 'Re-generate'}</span>
                         </button>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
+                <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                     {weekDays.map((d) => {
                         const isSelected = d.dateStr === date
                         return (
@@ -336,22 +360,21 @@ export default function Planner() {
                                 key={d.dateStr}
                                 onClick={() => !d.isOutOfRange && setDate(d.dateStr)}
                                 disabled={d.isOutOfRange}
-                                className={`py-2.5 px-1.5 rounded-2xl text-center transition-all duration-200 flex flex-col items-center justify-center border ${
-                                    d.isOutOfRange
-                                        ? 'opacity-30 cursor-not-allowed bg-slate-100 dark:bg-white/5 border-transparent text-slate-400'
-                                        : isSelected
-                                        ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg shadow-emerald-700/25 dark:shadow-[0_0_20px_rgba(16,185,129,0.3)] font-bold scale-[1.03] border-emerald-500/50 dark:border-emerald-400'
-                                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/60 hover:border-slate-300 dark:bg-white/5 dark:hover:bg-white/10 dark:text-white/80 dark:border-white/10 dark:hover:border-white/20'
-                                }`}
+                                className={`py-2 px-1 rounded-xl text-center transition-all duration-150 flex flex-col items-center justify-center border ${d.isOutOfRange
+                                    ? 'opacity-30 cursor-not-allowed bg-slate-100 dark:bg-white/5 border-transparent text-slate-400'
+                                    : isSelected
+                                        ? 'option-active font-bold'
+                                        : 'bg-slate-50/80 hover:bg-slate-100 text-slate-700 border-slate-200/60 dark:bg-white/[0.04] dark:hover:bg-white/10 dark:text-white/80 dark:border-white/10'
+                                    }`}
                             >
-                                <span className={`text-[11px] uppercase tracking-wider font-semibold ${isSelected ? 'text-emerald-100' : 'text-slate-400 dark:text-white/40'}`}>
+                                <span className={`text-[10px] uppercase tracking-wider font-semibold ${isSelected ? 'text-emerald-100 dark:text-emerald-200/90' : 'text-slate-400 dark:text-white/40'}`}>
                                     {d.dayName}
                                 </span>
-                                <span className="text-sm sm:text-base font-black leading-tight mt-0.5">
+                                <span className="text-sm sm:text-base font-bold leading-tight mt-0.5 tabular-nums">
                                     {d.dayNum}
                                 </span>
                                 {d.isToday && (
-                                    <span className={`w-1.5 h-1.5 rounded-full mt-1 ${isSelected ? 'bg-white shadow-[0_0_6px_white]' : 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.8)]'}`} />
+                                    <span className={`w-1.5 h-1.5 rounded-full mt-1 ${isSelected ? 'bg-white dark:bg-emerald-400' : 'bg-emerald-500'}`} />
                                 )}
                             </button>
                         )
@@ -359,57 +382,72 @@ export default function Planner() {
                 </div>
             </div>
 
-            {/* Quick Actions & Date Input */}
-            <div className="card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <div>
-                        <div className="flex items-center gap-2 mb-1">
-                            <label className="input-label text-xs mb-0">Jump to Date</label>
-                            {isPastDate && (
-                                <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded font-semibold flex items-center gap-1">
-                                    <Lock className="w-2.5 h-2.5" /> Past History (Read-Only)
-                                </span>
+            {/* Unified Daily Targets & Micronutrients Card */}
+            {(plan?.summary || plan?.micronutrients?.nutrients?.length > 0) && (
+                <div className="card p-4 sm:p-5 space-y-3.5">
+                    {plan?.summary && (
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-4">
+                            {[
+                                { val: `${Math.round(plan.summary.calories_target)} kcal`, lbl: 'Daily Target', accent: true },
+                                { val: `${Math.round(plan.summary.protein_g)}g`, lbl: 'Protein' },
+                                { val: `${Math.round(plan.summary.carbs_g)}g`, lbl: 'Carbs' },
+                                { val: `${Math.round(plan.summary.fat_g)}g`, lbl: 'Healthy Fats' },
+                                { val: `${plan.summary.water_intake_liters}L`, lbl: 'Hydration' },
+                            ].map((m, idx) => (
+                                <div
+                                    key={m.lbl}
+                                    className={`${
+                                        idx === 0
+                                            ? 'col-span-2 sm:col-span-1 flex items-center justify-between sm:block'
+                                            : ''
+                                    } rounded-xl bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] px-3.5 py-2.5 sm:p-0 sm:bg-transparent sm:dark:bg-transparent sm:border-0 sm:rounded-none sm:border-r sm:last:border-r-0 sm:border-[#DCE8E1] sm:dark:border-[#1B332A] sm:pr-3 sm:last:pr-0`}
+                                >
+                                    <div className={`text-base sm:text-lg font-extrabold tabular-nums leading-tight ${m.accent ? 'text-[#047857] dark:text-[#34D399]' : 'text-[#0B1F17] dark:text-[#ECF7F1]'}`}>
+                                        {m.val}
+                                    </div>
+                                    <div className="text-[11px] font-medium text-[#647D71] dark:text-[#678578] sm:mt-0.5">
+                                        {m.lbl}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    {plan?.micronutrients?.nutrients?.length > 0 && (
+                        <div className={`${plan?.summary ? 'pt-3 border-t border-[#DCE8E1] dark:border-[#1B332A]' : ''} flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs`}>
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+                                {plan.micronutrients.deficient_nutrients?.length > 0 ? (
+                                    <>
+                                        <span className="self-start px-2.5 py-1 rounded-md font-semibold bg-[#FEF3C7] text-[#B45309] dark:bg-[#32280E] dark:text-[#FBBF24] border border-[#B45309]/25 dark:border-[#FBBF24]/30 shrink-0">
+                                            Low: {plan.micronutrients.nutrients.filter(n => n.status !== 'optimal').map(n => n.label).join(', ')}
+                                        </span>
+                                        {plan.micronutrients.alerts?.[0]?.message && (
+                                            <span className="text-[#4B6358] dark:text-[#93AFA2] leading-relaxed">
+                                                {plan.micronutrients.alerts[0].message}
+                                            </span>
+                                        )}
+                                    </>
+                                ) : (
+                                    <span className="inline-flex items-center gap-1.5 text-[#047857] dark:text-[#34D399] font-semibold">
+                                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                        <span>Daily protein, fiber, iron, calcium &amp; B12 balanced</span>
+                                    </span>
+                                )}
+                            </div>
+
+                            {!isPastDate && plan.micronutrients.deficient_nutrients?.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => generatePlan(plan.micronutrients.deficient_nutrients)}
+                                    disabled={loading}
+                                    className="self-start sm:self-auto text-xs font-semibold text-[#047857] dark:text-[#34D399] hover:underline transition-colors inline-flex items-center gap-1 shrink-0 py-1"
+                                >
+                                    <span>{loading ? 'Balancing...' : 'Rebalance'}</span>
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
                             )}
                         </div>
-                        <input
-                            type="date"
-                            min={minDate}
-                            max={maxDate}
-                            value={date}
-                            onChange={e => setDate(e.target.value)}
-                            className="input-field py-1.5 text-sm"
-                            style={{ maxWidth: 180 }}
-                        />
-                    </div>
-                </div>
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                    <button
-                        onClick={generatePlan}
-                        disabled={loading || aiWeeklyLoading || isPastDate}
-                        className={`btn-secondary whitespace-nowrap flex items-center gap-1.5 py-2 px-4 text-sm ${isPastDate ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-gray-800 text-slate-400' : ''}`}
-                        title={isPastDate ? 'Cannot generate meal plans for past dates' : 'Generate single day meal plan'}
-                    >
-                        {loading ? <RefreshCw className="w-4 h-4 animate-spin text-emerald-600" /> : isPastDate ? <Lock className="w-3.5 h-3.5 text-slate-400" /> : '✨'}
-                        <span>{loading ? 'Generating...' : isPastDate ? 'Past Date (Read Only)' : 'Re-generate Single Day'}</span>
-                    </button>
-                </div>
-            </div>
-
-            {/* Summary Row */}
-            {plan?.summary && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-                    {[
-                        { val: `${Math.round(plan.summary.calories_target)} kcal`, lbl: 'Daily Target' },
-                        { val: `${Math.round(plan.summary.protein_g)}g`, lbl: 'Protein Target' },
-                        { val: `${Math.round(plan.summary.carbs_g)}g`, lbl: 'Carbs Target' },
-                        { val: `${Math.round(plan.summary.fat_g)}g`, lbl: 'Healthy Fats' },
-                        { val: `${plan.summary.water_intake_liters}L`, lbl: 'Hydration Target' },
-                    ].map(m => (
-                        <div key={m.lbl} className="metric-card py-3">
-                            <div className="metric-val text-lg sm:text-xl text-slate-800 dark:text-white font-extrabold">{m.val}</div>
-                            <div className="metric-lbl text-xs">{m.lbl}</div>
-                        </div>
-                    ))}
+                    )}
                 </div>
             )}
 
@@ -419,9 +457,9 @@ export default function Planner() {
                     {[1, 2, 3, 4].map(i => (
                         <div key={i} className="card">
                             <div className="flex items-center gap-3 mb-4">
-                                <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700"></div>
-                                <div className="h-5 bg-gray-200 dark:bg-gray-700 rounded w-24"></div>
-                                <div className="ml-auto w-16 h-5 rounded-full bg-gray-100 dark:bg-gray-700"></div>
+                                <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-white/10"></div>
+                                <div className="h-5 bg-gray-200 dark:bg-white/10 rounded w-24"></div>
+                                <div className="ml-auto w-16 h-5 rounded-full bg-gray-100 dark:bg-white/10"></div>
                             </div>
                             <div className="space-y-2">
                                 <div className="h-[68px] bg-slate-100 dark:bg-white/5 rounded-2xl"></div>
@@ -438,13 +476,12 @@ export default function Planner() {
                         return (
                             <div key={type} className="card flex flex-col justify-between hover:border-emerald-300/60 dark:hover:border-emerald-500/40 transition-all shadow-sm">
                                 <div>
-                                    <div className="flex items-start justify-between gap-2 mb-3 pb-3 border-b border-slate-100 dark:border-white/10">
+                                    <div className="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-100 dark:border-white/10">
                                         <div className="flex items-center gap-2.5">
-                                            <span className="text-2xl p-1.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-transparent dark:border-white/10">{mealIcons[type]}</span>
-                                            <div>
-                                                <h3 className="font-bold text-slate-900 dark:text-white leading-tight">{mealLabels[type]}</h3>
-                                                <p className="text-[11px] text-slate-400 dark:text-white/50 font-medium">{mealDescriptions[type]}</p>
-                                            </div>
+                                            <span className="p-2 rounded-lg bg-slate-100 dark:bg-white/5 border border-transparent dark:border-white/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                                {(() => { const MealIcon = mealIcons[type] || Sun; return <MealIcon className="w-5 h-5" /> })()}
+                                            </span>
+                                            <h3 className="font-bold text-slate-900 dark:text-white leading-tight">{mealLabels[type]}</h3>
                                         </div>
                                         {items.length > 0 && (
                                             <span className="badge badge-green text-xs font-bold shrink-0">
@@ -457,8 +494,8 @@ export default function Planner() {
                                             {items.map((item, idx) => {
                                                 const isConsumed = Boolean(item.is_consumed);
                                                 return (
-                                                    <div 
-                                                        key={item.id || idx} 
+                                                    <div
+                                                        key={item.id || idx}
                                                         onClick={() => {
                                                             if (isPastDate) {
                                                                 toast('Past meal records are locked and read-only.', { icon: '🔒', id: 'past-lock' });
@@ -466,13 +503,11 @@ export default function Planner() {
                                                                 toggleConsumed(item.id);
                                                             }
                                                         }}
-                                                        className={`flex items-center justify-between p-3 rounded-2xl group transition-all border select-none ${
-                                                            isPastDate ? 'cursor-default' : 'cursor-pointer hover:shadow-sm'
-                                                        } ${
-                                                            isConsumed 
-                                                                ? 'bg-emerald-50/90 border-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-700/60 shadow-xs' 
+                                                        className={`flex items-center justify-between p-3 rounded-xl group transition-all border select-none ${isPastDate ? 'cursor-default' : 'cursor-pointer hover:shadow-sm'
+                                                            } ${isConsumed
+                                                                ? 'bg-emerald-50/90 border-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-700/60 shadow-xs'
                                                                 : 'bg-slate-50/80 border-slate-200/60 hover:border-emerald-300 dark:bg-white/5 dark:border-white/10 dark:hover:border-white/20'
-                                                        }`}
+                                                            }`}
                                                     >
                                                         <div className="flex items-center gap-3 flex-1 min-w-0">
                                                             <button
@@ -488,15 +523,14 @@ export default function Planner() {
                                                                 }}
                                                                 aria-checked={isConsumed}
                                                                 role="checkbox"
-                                                                className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all shrink-0 border ${
-                                                                    isPastDate
-                                                                        ? isConsumed
-                                                                            ? 'bg-emerald-600/80 border-emerald-600/80 text-white cursor-not-allowed'
-                                                                            : 'border-slate-300/60 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-400 cursor-not-allowed'
-                                                                        : isConsumed
-                                                                            ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs shadow-emerald-700/30'
-                                                                            : 'border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-emerald-500'
-                                                                }`}
+                                                                className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all shrink-0 border ${isPastDate
+                                                                    ? isConsumed
+                                                                        ? 'bg-emerald-600/80 border-emerald-600/80 text-white cursor-not-allowed'
+                                                                        : 'border-slate-300/60 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-400 cursor-not-allowed'
+                                                                    : isConsumed
+                                                                        ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs shadow-emerald-700/30'
+                                                                        : 'border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-emerald-500'
+                                                                    }`}
                                                                 title={isPastDate ? 'Past date — read-only history' : (isConsumed ? 'Mark as not consumed' : 'Mark as consumed')}
                                                             >
                                                                 {isConsumed ? (
@@ -523,26 +557,26 @@ export default function Planner() {
                                                                 </p>
                                                             </div>
                                                         </div>
-                                                    <div className="flex items-center gap-2.5 shrink-0">
-                                                        {!item.is_consumed && !isPastDate && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    swapItem(item.id);
-                                                                }}
-                                                                className="p-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white hover:bg-slate-100 dark:bg-black/40 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all shadow-xs flex items-center justify-center shrink-0 active:scale-95"
-                                                                title="Swap with another item in this category"
-                                                                aria-label="Swap food item"
-                                                            >
-                                                                <RefreshCw className="w-3.5 h-3.5" />
-                                                            </button>
-                                                        )}
-                                                        <span className={`text-sm font-bold ${item.is_consumed ? 'text-emerald-600' : 'text-emerald-700 dark:text-emerald-400'}`}>{item.calories} kcal</span>
+                                                        <div className="flex items-center gap-2.5 shrink-0">
+                                                            {!item.is_consumed && !isPastDate && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        swapItem(item.id);
+                                                                    }}
+                                                                    className="p-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white hover:bg-slate-100 dark:bg-black/40 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:border-emerald-300 dark:hover:border-emerald-500/40 transition-all shadow-xs flex items-center justify-center shrink-0 active:scale-95"
+                                                                    title="Swap with another item in this category"
+                                                                    aria-label="Swap food item"
+                                                                >
+                                                                    <RefreshCw className="w-3.5 h-3.5" />
+                                                                </button>
+                                                            )}
+                                                            <span className={`text-sm font-bold ${item.is_consumed ? 'text-emerald-600' : 'text-emerald-700 dark:text-emerald-400'}`}>{item.calories} kcal</span>
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            );
-                                        })}
+                                                );
+                                            })}
                                         </div>
                                     ) : (
                                         <p className="text-sm text-slate-400 dark:text-white/40 italic py-4 text-center">No items added to this meal slot</p>
@@ -560,8 +594,8 @@ export default function Planner() {
                     </p>
                     <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md">
                         {isPastDate
-                            ? 'Meal plans cannot be generated for past dates. You can navigate to today or future dates to generate new meal plans.'
-                            : 'Click "Generate AI Weekly Plan" to build a full 7-day clinical schedule, or "Re-generate Single Day" for this specific date.'}
+                            ? 'Past dates are read-only. Switch to today or a future date to generate a plan.'
+                            : 'Generate a single-day plan or a full 7-day AI weekly schedule.'}
                     </p>
                     {isPastDate ? (
                         <button
@@ -573,7 +607,7 @@ export default function Planner() {
                         </button>
                     ) : (
                         <button
-                            onClick={generatePlan}
+                            onClick={() => generatePlan()}
                             disabled={loading || aiWeeklyLoading}
                             className="btn-primary mt-2"
                         >
@@ -685,7 +719,7 @@ export default function Planner() {
             {/* Custom Food Modal */}
             {showCustomFoodModal && (
                 <div className="fixed inset-0 min-h-screen z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-                    <div className="bg-white dark:bg-[#0d2b1f] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col my-auto relative border border-slate-200 dark:border-white/10">
+                    <div className="bg-white dark:bg-[#0E1B16] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col my-auto relative border border-slate-200 dark:border-white/10">
                         <div className="p-5 border-b border-slate-200 dark:border-white/10 flex justify-between items-center bg-slate-50 dark:bg-white/5">
                             <div>
                                 <h3 className="text-lg font-bold text-slate-800 dark:text-white/90">🍎 Add Custom Food</h3>

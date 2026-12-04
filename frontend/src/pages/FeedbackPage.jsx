@@ -32,6 +32,8 @@ export default function FeedbackPage() {
             queryClient.invalidateQueries({ queryKey: ['userFeedbacks'] })
             queryClient.invalidateQueries({ queryKey: ['walletBalance'] })
             queryClient.invalidateQueries({ queryKey: ['walletTransactions'] })
+            queryClient.invalidateQueries({ queryKey: ['tokens'] })
+            queryClient.invalidateQueries({ queryKey: ['userTokens'] })
             setTitle('')
             setMessage('')
             setRating(5)
@@ -65,17 +67,17 @@ export default function FeedbackPage() {
     }
 
     return (
-        <div className="space-y-6 pb-24 max-w-3xl mx-auto">
-            <div className="page-header mb-0">
+        <div className="space-y-5 sm:space-y-6 pb-20">
+            <div className="page-header">
                 <h1 className="page-title">Send Feedback</h1>
                 <p className="page-subtitle">
-                    Spot a bug or want a specific Indian dish added? Let us know — you earn +10 HealthCoins for each note.
+                    Report a bug or suggest a dish — earn +10 HealthCoins per submission.
                 </p>
             </div>
 
             {submitted ? (
-                <div className="card p-6 sm:p-8 text-center space-y-4">
-                    <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                <div className="card text-center space-y-4 py-8">
+                    <div className="w-12 h-12 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center justify-center mx-auto">
                         <CheckCircle2 className="w-6 h-6" />
                     </div>
                     <div>
@@ -93,11 +95,11 @@ export default function FeedbackPage() {
                     </button>
                 </div>
             ) : (
-                <form onSubmit={handleSubmit} className="card p-5 sm:p-7 space-y-6">
+                <form onSubmit={handleSubmit} className="card space-y-5">
                     {/* Topic selector */}
                     <div>
                         <label className="input-label mb-2 block">What is this about?</label>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                             {CATEGORIES.map(({ id, label, desc, icon: Icon }) => {
                                 const active = category === id
                                 return (
@@ -105,18 +107,18 @@ export default function FeedbackPage() {
                                         key={id}
                                         type="button"
                                         onClick={() => setCategory(id)}
-                                        className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition-colors ${
+                                        className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
                                             active
-                                                ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 dark:border-emerald-500'
-                                                : 'border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5'
+                                                ? 'bg-[#DDF5E8] border-[#047857] dark:bg-[#11382B] dark:border-[#34D399]/60'
+                                                : 'bg-[#EEF5F1] border-[#DCE8E1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
                                         }`}
                                     >
-                                        <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400'}`} />
+                                        <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${active ? 'text-[#047857] dark:text-[#34D399]' : 'text-[#647D71] dark:text-[#678578]'}`} />
                                         <div className="min-w-0">
-                                            <p className={`text-sm font-semibold ${active ? 'text-emerald-900 dark:text-white' : 'text-slate-800 dark:text-slate-200'}`}>
+                                            <p className={`text-sm font-semibold ${active ? 'text-[#047857] dark:text-[#ECF7F1]' : 'text-[#0B1F17] dark:text-[#ECF7F1]'}`}>
                                                 {label}
                                             </p>
-                                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{desc}</p>
+                                            <p className={`text-xs truncate ${active ? 'text-[#4B6358] dark:text-[#93AFA2]' : 'text-[#647D71] dark:text-[#678578]'}`}>{desc}</p>
                                         </div>
                                     </button>
                                 )

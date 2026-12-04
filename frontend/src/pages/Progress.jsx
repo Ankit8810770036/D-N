@@ -9,17 +9,17 @@ import {
     LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
     ResponsiveContainer, Legend
 } from 'recharts'
-import { 
-    Scale, 
-    Sparkles, 
-    ArrowRight, 
-    CheckCircle, 
-    X, 
-    Flame, 
-    Activity, 
-    TrendingDown, 
-    TrendingUp, 
-    Loader2 
+import {
+    Scale,
+    Sparkles,
+    ArrowRight,
+    CheckCircle,
+    X,
+    Flame,
+    Activity,
+    TrendingDown,
+    TrendingUp,
+    Loader2
 } from 'lucide-react'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 
@@ -99,7 +99,7 @@ export default function Progress() {
             queryClient.invalidateQueries({ queryKey: ['tokens'] })
             queryClient.invalidateQueries({ queryKey: ['userTokens'] })
             toast.success('Progress logged! 📊')
-            
+
             // Check if weight difference warrants recalibration prompt
             if (data.recalibration_prompt && data.recalibration_prompt.needed) {
                 setRecalibrationModal(data.recalibration_prompt)
@@ -195,10 +195,10 @@ export default function Progress() {
                     {/* Summary Stats */}
                     {summary && (
                         <>
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                                 {/* Start Weight */}
-                                <div className="metric-card py-3">
-                                    <div className="metric-val text-xl">
+                                <div className="metric-card">
+                                    <div className="metric-val">
                                         {summary.weight_start ?? '—'}
                                         {!summary.has_weight_logs && summary.weight_start && (
                                             <span className="block text-[9px] font-semibold text-sky-600 dark:text-sky-400 uppercase tracking-wide mt-0.5">From Profile</span>
@@ -208,8 +208,8 @@ export default function Progress() {
                                 </div>
 
                                 {/* Current Weight */}
-                                <div className="metric-card py-3">
-                                    <div className="metric-val text-xl">
+                                <div className="metric-card">
+                                    <div className="metric-val">
                                         {summary.weight_latest ?? '—'}
                                         {!summary.has_weight_logs && summary.weight_latest && (
                                             <span className="block text-[9px] font-semibold text-sky-600 dark:text-sky-400 uppercase tracking-wide mt-0.5">From Profile</span>
@@ -219,11 +219,10 @@ export default function Progress() {
                                 </div>
 
                                 {/* 30-Day Change */}
-                                <div className="metric-card py-3">
-                                    <div className={`metric-val text-xl ${
-                                        summary.weight_change > 0 ? 'text-amber-500' :
-                                        summary.weight_change < 0 ? 'text-emerald-600' : ''
-                                    }`}>
+                                <div className="metric-card">
+                                    <div className={`metric-val ${summary.weight_change > 0 ? 'text-amber-500' :
+                                        summary.weight_change < 0 ? 'text-emerald-600 dark:text-emerald-400' : ''
+                                        }`}>
                                         {summary.weight_change !== null
                                             ? `${summary.weight_change > 0 ? '+' : ''}${summary.weight_change} kg`
                                             : '—'}
@@ -232,26 +231,47 @@ export default function Progress() {
                                 </div>
 
                                 {/* Workout Days — all-time total */}
-                                <div className="metric-card py-3">
-                                    <div className="metric-val text-xl">{summary.total_workout_days ?? 0}</div>
+                                <div className="metric-card">
+                                    <div className="metric-val">{summary.total_workout_days ?? 0}</div>
                                     <div className="metric-lbl">Total Workout Days</div>
                                 </div>
                             </div>
 
-                            {/* Nudge when no weight has been logged yet */}
-                            {!summary.has_weight_logs && (
-                                <div className="flex items-start gap-3 bg-sky-50 dark:bg-blue-900/20 border border-sky-200 dark:border-blue-800/50 rounded-2xl px-4 py-3.5 text-sm shadow-sm">
-                                    <span className="text-sky-600 text-lg mt-0.5">💡</span>
-                                    <div>
-                                        <p className="font-bold text-sky-950 dark:text-blue-300">Log your weight to track progress</p>
-                                        <p className="text-sky-800/80 dark:text-blue-400 text-xs mt-0.5">
-                                            {summary.profile_weight
-                                                ? `Your profile weight (${summary.profile_weight} kg) is shown as a baseline. Log your daily weight below to see real trends and changes.`
-                                                : 'Use the form below to log your weight and other health metrics. Your trends will appear here automatically.'}
+                            {/* Predictive Goal Date ("At This Pace...") */}
+                            {summary.goal_forecast && (
+                                <div className="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div className="space-y-1">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                                                Goal Forecast
+                                            </span>
+                                            {summary.goal_forecast.adherence_pct !== null && (
+                                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                                                    {summary.goal_forecast.adherence_pct}% adherence
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                                            {summary.goal_forecast.headline}
+                                        </p>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {summary.goal_forecast.subtext}
                                         </p>
                                     </div>
+
+                                    {summary.goal_forecast.estimated_date && (
+                                        <div className="sm:text-right shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-white/10">
+                                            <span className="text-[11px] uppercase tracking-wider text-slate-400 block font-semibold">
+                                                Target ({summary.goal_forecast.target_weight} kg)
+                                            </span>
+                                            <span className="text-base sm:text-lg font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                                {summary.goal_forecast.estimated_date}
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
                             )}
+
                         </>
                     )}
 
@@ -309,8 +329,8 @@ export default function Progress() {
                                         </BarChart>
                                     </ResponsiveContainer>
                                 ) : (
-                                    <div className="h-[250px] flex flex-col items-center justify-center bg-slate-50 dark:bg-gray-800/40 rounded-2xl border-2 border-dashed border-slate-200 dark:border-gray-700">
-                                        <div className="p-4 bg-white dark:bg-gray-800 rounded-full shadow-sm mb-4">
+                                    <div className="h-[250px] flex flex-col items-center justify-center bg-slate-50 dark:bg-[#0E1B16]/60 rounded-2xl border-2 border-dashed border-slate-200 dark:border-white/15">
+                                        <div className="p-4 bg-white dark:bg-[#0E1B16] rounded-full shadow-sm mb-4">
                                             <svg className="w-10 h-10 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
                                         </div>
                                         <p className="text-slate-900 dark:text-white font-bold">Macro Analytics Locked</p>
@@ -413,7 +433,7 @@ export default function Progress() {
             {/* ── Dynamic Calorie Recalibration Modal ── */}
             {recalibrationModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-                    <div className="bg-white dark:bg-gray-900 border border-emerald-100 dark:border-gray-800 rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-2xl relative overflow-hidden">
+                    <div className="bg-white dark:bg-[#0E1B16] border border-emerald-100 dark:border-white/15 rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-2xl relative overflow-hidden">
                         {/* Background subtle glow */}
                         <div className="absolute -right-20 -top-20 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -455,7 +475,7 @@ export default function Progress() {
 
                             <div className="grid grid-cols-2 gap-3">
                                 {/* Weight */}
-                                <div className="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-2xl border border-gray-100 dark:border-gray-700/60">
+                                <div className="bg-gray-50 dark:bg-black/30 p-3 rounded-2xl border border-gray-100 dark:border-white/10">
                                     <span className="text-[11px] font-bold text-gray-400 uppercase">Body Weight</span>
                                     <div className="flex items-center gap-2 mt-1">
                                         <span className="text-sm font-semibold text-gray-500 line-through">
@@ -469,7 +489,7 @@ export default function Progress() {
                                 </div>
 
                                 {/* Calorie Target */}
-                                <div className="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-2xl border border-gray-100 dark:border-gray-700/60">
+                                <div className="bg-gray-50 dark:bg-black/30 p-3 rounded-2xl border border-gray-100 dark:border-white/10">
                                     <span className="text-[11px] font-bold text-gray-400 uppercase">Daily Calories</span>
                                     <div className="flex items-center gap-2 mt-1">
                                         <span className="text-sm font-semibold text-gray-500 line-through">
@@ -483,7 +503,7 @@ export default function Progress() {
                                 </div>
 
                                 {/* BMR */}
-                                <div className="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-2xl border border-gray-100 dark:border-gray-700/60">
+                                <div className="bg-gray-50 dark:bg-black/30 p-3 rounded-2xl border border-gray-100 dark:border-white/10">
                                     <span className="text-[11px] font-bold text-gray-400 uppercase">BMR (Mifflin-St Jeor)</span>
                                     <div className="flex items-center gap-2 mt-1">
                                         <span className="text-sm font-semibold text-gray-500 line-through">
@@ -497,7 +517,7 @@ export default function Progress() {
                                 </div>
 
                                 {/* TDEE */}
-                                <div className="bg-gray-50 dark:bg-gray-800/50 p-3 rounded-2xl border border-gray-100 dark:border-gray-700/60">
+                                <div className="bg-gray-50 dark:bg-black/30 p-3 rounded-2xl border border-gray-100 dark:border-white/10">
                                     <span className="text-[11px] font-bold text-gray-400 uppercase">TDEE Expenditure</span>
                                     <div className="flex items-center gap-2 mt-1">
                                         <span className="text-sm font-semibold text-gray-500 line-through">
