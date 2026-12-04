@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
@@ -317,6 +317,25 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
     const [isMuted, setIsMuted] = useState(false);
     const [isVoiceCoach, setIsVoiceCoach] = useState(true);
     const [imgErrors, setImgErrors] = useState({});
+    const hasCompletedRef = useRef(false);
+    const onCompleteRef = useRef(onComplete);
+
+    useEffect(() => {
+        onCompleteRef.current = onComplete;
+    }, [onComplete]);
+
+    const triggerCompletion = useCallback(() => {
+        if (hasCompletedRef.current) return;
+        hasCompletedRef.current = true;
+        setPhase('finished');
+        if (!isMuted) {
+            playTimerBeep(880, 0.4, 'triangle');
+            if (isVoiceCoach) {
+                speakCoachCue('Workout complete! Great job today.');
+            }
+        }
+        onCompleteRef.current?.(routine);
+    }, [isMuted, isVoiceCoach, routine]);
 
     useEffect(() => {
         return () => stopCoachSpeech();
@@ -365,7 +384,7 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
 
     // Exercise Countdown Timer (1:1 synced with 3-2-1 voice & beeps)
     useEffect(() => {
-        if (phase !== 'exercise' || isPaused) return;
+        if (phase !== 'exercise' || isPaused || hasCompletedRef.current) return;
 
         if (exerciseSeconds > 0) {
             if (exerciseSeconds <= 3 && !isMuted) {
@@ -393,16 +412,9 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
                 }
             }
         } else {
-            setPhase('finished');
-            if (!isMuted) {
-                playTimerBeep(880, 0.4, 'triangle');
-                if (isVoiceCoach) {
-                    speakCoachCue('Workout complete! Great job today.');
-                }
-            }
-            onComplete && onComplete(routine);
+            triggerCompletion();
         }
-    }, [phase, isPaused, exerciseSeconds, isLast, isMuted, isVoiceCoach, stepIndex, exercises, routine, onComplete]);
+    }, [phase, isPaused, exerciseSeconds, isLast, isMuted, isVoiceCoach, stepIndex, exercises, triggerCompletion]);
 
     // Rest Countdown Timer (1:1 synced with 3-2-1 voice & beeps)
     useEffect(() => {
@@ -437,9 +449,7 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
 
     const handleNextExercise = () => {
         if (isLast) {
-            setPhase('finished');
-            if (!isMuted) playTimerBeep(880, 0.4, 'triangle');
-            onComplete && onComplete(routine);
+            triggerCompletion();
             return;
         }
         goToExercise(stepIndex + 1);
@@ -447,9 +457,7 @@ function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLog
 
     const handleCompleteMovementWithRest = () => {
         if (isLast) {
-            setPhase('finished');
-            if (!isMuted) playTimerBeep(880, 0.4, 'triangle');
-            onComplete && onComplete(routine);
+            triggerCompletion();
             return;
         }
         setRestSeconds(15);
@@ -1555,6 +1563,20 @@ export default function Workouts() {
     // Custom routine modal state
     const [isBuilderOpen, setIsBuilderOpen] = useState(false);
     const [editingRoutine, setEditingRoutine] = useState(null);
+    const LOGS_PER_PAGE = 5;
+    const [logsPage, setLogsPage] = useState(1);
+    const totalLogPages = Math.max(1, Math.ceil(workoutHistory.length / LOGS_PER_PAGE));
+
+    useEffect(() => {
+        if (logsPage > totalLogPages) {
+            setLogsPage(totalLogPages);
+        }
+    }, [logsPage, totalLogPages]);
+
+    const paginatedWorkoutHistory = useMemo(() => {
+        const start = (logsPage - 1) * LOGS_PER_PAGE;
+        return workoutHistory.slice(start, start + LOGS_PER_PAGE);
+    }, [workoutHistory, logsPage]);
 
     // Lock body and html scroll whenever ANY modal or form is active
     const isAnyModalOpen = Boolean(activeWorkout || isBuilderOpen || selectedExercise);
@@ -1699,7 +1721,7 @@ export default function Workouts() {
         },
         onSuccess: ({ routine }) => {
             recordWorkoutSession(routine);
-            toast.success('🎉 Workout logged! +15 HealthCoins awarded! 🪙', { duration: 3500 });
+            toast.success('🎉 Workout logged! +15 HealthCoins awarded! 🪙', { duration: 3000 });
             queryClient.invalidateQueries({ queryKey: ['summary'] });
             queryClient.invalidateQueries({ queryKey: ['tokens'] });
             queryClient.invalidateQueries({ queryKey: ['profile'] });
@@ -1848,25 +1870,27 @@ export default function Workouts() {
 
             {/* Top Page Header */}
             <div className="space-y-4">
-                <div className="page-header mb-0">
-                    <div className="flex items-center gap-2.5">
-                        <Dumbbell className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <h1 className="page-title">Personalized Workouts</h1>
+                <div className="page-header mb-0 flex items-center gap-3.5">
+                    <div className="w-11 h-11 rounded-xl bg-[#DDF5E8] dark:bg-[#11382B] border border-[#047857]/25 dark:border-[#34D399]/30 flex items-center justify-center text-[#047857] dark:text-[#34D399] shrink-0">
+                        <Dumbbell className="w-5 h-5" />
                     </div>
-                    <p className="page-subtitle">
-                        Guided routines, exercise library, and custom workouts
-                    </p>
+                    <div className="min-w-0">
+                        <h1 className="page-title">Personalized workouts</h1>
+                        <p className="page-subtitle">
+                            Guided routines, exercise library, and custom workouts
+                        </p>
+                    </div>
                 </div>
 
                 {/* Weekly Consistency Strip */}
-                <div className="card py-3.5 px-4 sm:px-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+                <div className="rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] py-3.5 px-4 sm:px-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
                         <div className="flex items-center justify-between sm:justify-start gap-2.5 shrink-0">
-                            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-none">
-                                This Week
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#647D71] dark:text-[#678578] leading-none">
+                                This week
                             </span>
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold leading-none bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                                {weeklyStats.daysCompleted}/7 days
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold leading-none bg-[#EEF5F1] dark:bg-[#14271F] text-[#0B1F17] dark:text-[#ECF7F1] border border-[#DCE8E1] dark:border-[#1B332A] tabular-nums">
+                                {weeklyStats.daysCompleted} / 7 days
                             </span>
                         </div>
 
@@ -1877,12 +1901,12 @@ export default function Workouts() {
                                     role="listitem"
                                     title={`${day.iso}${day.completed ? ' — Completed' : day.isToday ? ' — Today' : ''}`}
                                     className={`w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-bold leading-none transition-all shrink-0 ${day.completed
-                                        ? 'bg-emerald-500 text-white shadow-xs shadow-emerald-500/30'
+                                        ? 'bg-[#047857] dark:bg-[#34D399] text-white dark:text-[#04130D]'
                                         : day.isToday
-                                            ? 'ring-2 ring-emerald-500/70 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                                            ? 'ring-2 ring-[#047857] dark:ring-[#34D399] bg-[#DDF5E8] dark:bg-[#11382B] text-[#047857] dark:text-[#34D399]'
                                             : day.isFuture
-                                                ? 'bg-slate-50 dark:bg-white/[0.03] text-slate-300 dark:text-slate-600 border border-dashed border-slate-200 dark:border-white/10'
-                                                : 'bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500'
+                                                ? 'bg-[#EEF5F1] dark:bg-[#14271F]/60 text-[#647D71]/70 dark:text-[#678578] border border-[#DCE8E1] dark:border-[#1B332A]'
+                                                : 'bg-[#EEF5F1] dark:bg-[#14271F] text-[#647D71] dark:text-[#678578] border border-[#DCE8E1] dark:border-[#1B332A]'
                                         }`}
                                 >
                                     {day.completed ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : day.label}
@@ -1891,87 +1915,64 @@ export default function Workouts() {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-white/10 lg:pt-0 lg:border-t-0 lg:flex lg:items-center lg:gap-6">
+                    <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#DCE8E1] dark:border-[#1B332A] lg:pt-0 lg:border-t-0 lg:flex lg:items-center lg:gap-6">
                         <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-[#DDF5E8] dark:bg-[#11382B] text-[#047857] dark:text-[#34D399] flex items-center justify-center shrink-0">
                                 <Dumbbell className="w-4 h-4" />
                             </div>
                             <div className="flex flex-col justify-center min-w-0">
-                                <span className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{weeklyStats.workoutsCount}</span>
-                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">Workouts</span>
+                                <span className="text-sm font-bold text-[#0B1F17] dark:text-[#ECF7F1] leading-tight tabular-nums">{weeklyStats.workoutsCount}</span>
+                                <span className="text-[11px] font-medium text-[#647D71] dark:text-[#678578] leading-tight truncate">Workouts</span>
                             </div>
                         </div>
 
                         <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-[#FEF3C7] dark:bg-[#32280E] text-[#B45309] dark:text-[#FBBF24] flex items-center justify-center shrink-0">
                                 <Flame className="w-4 h-4" />
                             </div>
                             <div className="flex flex-col justify-center min-w-0">
-                                <span className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{weeklyStats.totalKcal}</span>
-                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">kcal burned</span>
+                                <span className="text-sm font-bold text-[#0B1F17] dark:text-[#ECF7F1] leading-tight tabular-nums">{weeklyStats.totalKcal}</span>
+                                <span className="text-[11px] font-medium text-[#647D71] dark:text-[#678578] leading-tight truncate">kcal burned</span>
                             </div>
                         </div>
 
                         <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-[#10263b] text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
                                 <Clock className="w-4 h-4" />
                             </div>
                             <div className="flex flex-col justify-center min-w-0">
-                                <span className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight tabular-nums">{weeklyStats.totalMinutes}m</span>
-                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight truncate">Active mins</span>
+                                <span className="text-sm font-bold text-[#0B1F17] dark:text-[#ECF7F1] leading-tight tabular-nums">{weeklyStats.totalMinutes}m</span>
+                                <span className="text-[11px] font-medium text-[#647D71] dark:text-[#678578] leading-tight truncate">Active mins</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Responsive Tab Bar for all 4 Tabs */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2 p-1.5 bg-slate-100 dark:bg-black/40 rounded-2xl border border-slate-200/70 dark:border-white/15 w-full">
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('routines')}
-                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-xs font-bold border transition-all ${activeTab === 'routines'
-                            ? 'option-active'
-                            : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
-                            }`}
-                    >
-                        <Zap className={`w-4 h-4 shrink-0 ${activeTab === 'routines' ? 'text-white' : 'text-amber-500'}`} />
-                        <span className="truncate">Routines</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('library')}
-                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-xs font-bold border transition-all ${activeTab === 'library'
-                            ? 'option-active'
-                            : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
-                            }`}
-                    >
-                        <BookOpen className={`w-4 h-4 shrink-0 ${activeTab === 'library' ? 'text-white' : 'text-emerald-500'}`} />
-                        <span className="truncate">Exercises</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('custom')}
-                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-xs font-bold border transition-all ${activeTab === 'custom'
-                            ? 'option-active'
-                            : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
-                            }`}
-                    >
-                        <SlidersHorizontal className={`w-4 h-4 shrink-0 ${activeTab === 'custom' ? 'text-white' : 'text-teal-500'}`} />
-                        <span className="truncate">Custom Builder</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('activity')}
-                        className={`flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-xs font-bold border transition-all ${activeTab === 'activity'
-                            ? 'option-active'
-                            : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5'
-                            }`}
-                    >
-                        <BarChart3 className={`w-4 h-4 shrink-0 ${activeTab === 'activity' ? 'text-white' : 'text-sky-500'}`} />
-                        <span className="truncate">My Logs {workoutHistory.length > 0 ? `(${workoutHistory.length})` : ''}</span>
-                    </button>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 bg-[#EEF5F1] dark:bg-[#0E1B16] rounded-2xl border border-[#DCE8E1] dark:border-[#1B332A] w-full">
+                    {[
+                        { key: 'routines', label: 'Routines' },
+                        { key: 'library', label: 'Exercises' },
+                        { key: 'custom', label: 'Custom builder' },
+                        { key: 'activity', label: `My logs${workoutHistory.length > 0 ? ` (${workoutHistory.length})` : ''}` },
+                    ].map(tab => {
+                        const isActive = activeTab === tab.key;
+                        return (
+                            <button
+                                key={tab.key}
+                                type="button"
+                                onClick={() => setActiveTab(tab.key)}
+                                className={`min-h-[40px] px-3 py-2 rounded-xl text-xs transition-all flex items-center justify-center truncate ${
+                                    isActive
+                                        ? 'bg-[#047857] text-white dark:bg-[#34D399] dark:text-[#04130D] font-bold shadow-sm'
+                                        : 'text-[#4B6358] dark:text-[#93AFA2] hover:text-[#0B1F17] dark:hover:text-[#ECF7F1] font-medium'
+                                }`}
+                            >
+                                <span className="truncate">{tab.label}</span>
+                            </button>
+                        );
+                    })}
                 </div>
-
             </div>
 
             {/* TAB 1: GUIDED ROUTINES */}
@@ -1979,21 +1980,21 @@ export default function Workouts() {
                 <div className="space-y-5 sm:space-y-6">
                     {/* Category Filter Dropdown & Search */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="w-full sm:w-72">
+                        <div className="w-full sm:w-56">
                             <CustomSelect
                                 value={selectedCategory}
                                 onChange={(val) => setSelectedCategory(val)}
                                 options={WORKOUT_CATEGORIES}
                                 size="sm"
-                                placeholder="Filter by category..."
+                                placeholder="All categories"
                             />
                         </div>
 
                         <div className="relative w-full sm:w-64">
-                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/30 w-3.5 h-3.5" />
+                            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#647D71] dark:text-[#678578] w-3.5 h-3.5" />
                             <input
                                 type="text"
-                                placeholder="Search routines..."
+                                placeholder="Search routines"
                                 className="input-field pl-9 py-2 text-xs w-full"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -2003,142 +2004,164 @@ export default function Workouts() {
 
                     {/* Today's Recommended Routine Spotlight */}
                     {recommendedRoutine && selectedCategory === 'all' && !debouncedSearch && (
-                        <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 p-5 sm:p-8 text-white shadow-xl">
-                            <div className="relative z-10 max-w-xl space-y-3.5 sm:space-y-4">
+                        <div className="rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] overflow-hidden grid grid-cols-1 md:grid-cols-12">
+                            <div className="md:col-span-8 p-5 sm:p-7 space-y-4">
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[11px] sm:text-xs font-bold">
+                                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DDF5E8] dark:bg-[#11382B] border border-[#047857]/25 dark:border-[#34D399]/30 text-[#047857] dark:text-[#34D399] text-xs font-semibold">
                                         <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                                        <span>Recommended for Goal ({userGoal.toUpperCase()})</span>
+                                        <span>Recommended for your goal: <span className="capitalize">{userGoal}</span></span>
                                     </div>
                                     {isRoutineDoneToday(recommendedRoutine.id) && (
-                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] sm:text-xs font-black shadow-md shadow-emerald-500/30 animate-pulse">
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#047857] dark:bg-[#34D399] text-white dark:text-[#04130D] text-[11px] font-bold">
                                             <CheckCircle2 className="w-3.5 h-3.5" />
-                                            <span>Done Today ✓</span>
+                                            <span>Done Today</span>
                                         </span>
                                     )}
                                 </div>
-                                <h2 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight">
+
+                                <h2 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-[#0B1F17] dark:text-[#ECF7F1]">
                                     {recommendedRoutine.title}
                                 </h2>
-                                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed line-clamp-2">
+                                <p className="text-xs sm:text-sm text-[#4B6358] dark:text-[#93AFA2] leading-relaxed max-w-xl">
                                     {recommendedRoutine.description}
                                 </p>
 
-                                <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-[11px] sm:text-xs font-bold text-slate-300 pt-1">
-                                    <span className="flex items-center gap-1.5 text-orange-400">
+                                <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs font-semibold pt-1">
+                                    <span className="flex items-center gap-1.5 text-[#B45309] dark:text-[#FBBF24]">
                                         <Flame className="w-3.5 h-3.5" /> ~{recommendedRoutine.calories} kcal
                                     </span>
-                                    <span className="flex items-center gap-1.5 text-emerald-400">
+                                    <span className="flex items-center gap-1.5 text-[#2563EB] dark:text-[#60A5FA]">
                                         <Clock className="w-3.5 h-3.5" /> {recommendedRoutine.duration}
                                     </span>
-                                    <span className="flex items-center gap-1.5 text-slate-300">
-                                        <Activity className="w-3.5 h-3.5" /> {recommendedRoutine.exercises.length} Moves
+                                    <span className="flex items-center gap-1.5 text-[#047857] dark:text-[#34D399]">
+                                        <Activity className="w-3.5 h-3.5" /> {recommendedRoutine.exercises.length} moves
                                     </span>
-                                    <span className="px-2 py-0.5 rounded-lg bg-white/10 text-white text-[10px] sm:text-[11px]">
+                                    <span className="px-2.5 py-0.5 rounded-full bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] text-[#0B1F17] dark:text-[#ECF7F1] text-[11px]">
                                         {recommendedRoutine.level}
                                     </span>
                                 </div>
 
-                                <div className="pt-2 flex items-center gap-3">
+                                <div className="pt-2">
                                     <button
                                         type="button"
                                         onClick={() => setActiveWorkout(recommendedRoutine)}
-                                        className={`w-full sm:w-auto px-5 py-2.5 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition-colors active:scale-95 shadow-sm border ${isRoutineDoneToday(recommendedRoutine.id)
-                                            ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/40'
-                                            : 'bg-emerald-700 hover:bg-emerald-800 text-white border-emerald-500/30'
-                                            }`}
+                                        className="btn-primary w-full sm:w-auto px-5"
                                     >
-                                        <Play className="w-4 h-4 fill-current" />
-                                        <span>{isRoutineDoneToday(recommendedRoutine.id) ? 'Replay Workout (Done Today ✓)' : 'Start Workout (+15 🪙)'}</span>
+                                        <Play className="w-4 h-4" />
+                                        <span>{isRoutineDoneToday(recommendedRoutine.id) ? 'Replay workout' : 'Start workout'}</span>
+                                        <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#B45309] dark:bg-[#32280E] dark:text-[#FBBF24] text-[11px] font-bold">
+                                            +15 coins
+                                        </span>
                                     </button>
                                 </div>
                             </div>
 
-                            {/* Background graphic */}
-                            <div className="absolute right-0 top-0 bottom-0 w-1/2 opacity-35 pointer-events-none hidden md:block">
+                            {/* Hero Cover Image Panel */}
+                            <div className="hidden md:block md:col-span-4 relative overflow-hidden border-l border-[#DCE8E1] dark:border-[#1B332A]">
                                 <img
                                     src={recommendedRoutine.coverImage}
-                                    alt=""
+                                    alt={recommendedRoutine.title}
                                     className="w-full h-full object-cover object-center"
                                 />
-                                <div className="absolute inset-0 bg-gradient-to-r from-slate-900 via-slate-900/80 to-transparent" />
+                                <div className="absolute inset-0 bg-gradient-to-r from-white/80 via-white/20 to-transparent dark:from-[#0E1B16] dark:via-[#0E1B16]/45 dark:to-transparent pointer-events-none" />
                             </div>
                         </div>
                     )}
 
-                    {/* Workout Routines Grid with Full-Bleed Edge-to-Edge Images */}
+                    {/* Workout Routines Grid */}
                     <div>
                         <div className="flex items-center justify-between mb-3 sm:mb-4">
-                            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                                All Available Sessions
+                            <h3 className="text-base font-bold text-[#0B1F17] dark:text-[#ECF7F1]">
+                                All available sessions
                             </h3>
-                            <span className="text-xs text-slate-400 font-semibold">
+                            <span className="text-xs text-[#647D71] dark:text-[#678578] font-medium">
                                 {filteredRoutines.length} routine{filteredRoutines.length !== 1 ? 's' : ''}
                             </span>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                             {filteredRoutines.map((routine) => {
                                 const isDone = isRoutineDoneToday(routine.id);
+                                const badgeTone = routine.category === 'fat-loss'
+                                    ? {
+                                        grad: 'from-[#FEF3C7]/80 via-[#EEF5F1]/40 to-transparent dark:from-[#32280E]/70 dark:via-[#0E1B16]/50 dark:to-transparent',
+                                        pill: 'bg-[#FEF3C7] text-[#B45309] dark:bg-[#FBBF24] dark:text-[#04130D]',
+                                    }
+                                    : routine.category === 'muscle'
+                                        ? {
+                                            grad: 'from-blue-100/70 via-[#EEF5F1]/40 to-transparent dark:from-[#10263b]/80 dark:via-[#0E1B16]/50 dark:to-transparent',
+                                            pill: 'bg-blue-100 text-[#2563EB] dark:bg-[#60A5FA] dark:text-[#04130D]',
+                                        }
+                                        : {
+                                            grad: 'from-[#DDF5E8]/80 via-[#EEF5F1]/40 to-transparent dark:from-[#11382B]/70 dark:via-[#0E1B16]/50 dark:to-transparent',
+                                            pill: 'bg-[#DDF5E8] text-[#047857] dark:bg-[#34D399] dark:text-[#04130D]',
+                                        };
+
                                 return (
                                     <div
                                         key={routine.id}
-                                        className={`card card-hover p-0 overflow-hidden rounded-2xl sm:rounded-3xl flex flex-col justify-between group border ${isDone ? 'border-emerald-500/60 dark:border-emerald-500/40 ring-1 ring-emerald-500/30' : 'border-slate-200/50 dark:border-white/10'} dark:bg-[#0E1B16]/90`}
+                                        className={`rounded-2xl bg-white dark:bg-[#0E1B16] border overflow-hidden flex flex-col justify-between transition-all ${
+                                            isDone
+                                                ? 'border-[#047857]/60 dark:border-[#34D399]/60'
+                                                : 'border-[#DCE8E1] dark:border-[#1B332A] hover:border-[#047857]/40 dark:hover:border-[#34D399]/40'
+                                        }`}
                                     >
-                                        {/* Edge-to-edge filled image without letterboxing */}
-                                        <div className="relative h-44 sm:h-56 overflow-hidden w-full">
+                                        {/* Cover Image Header */}
+                                        <div className="relative h-44 sm:h-48 overflow-hidden w-full">
                                             <img
                                                 src={routine.coverImage}
                                                 alt={routine.title}
                                                 loading="lazy"
                                                 className="w-full h-full object-cover object-center select-none"
                                             />
-                                            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent pointer-events-none" />
+                                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
 
-                                            <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                                            <div className="absolute top-3 right-3 flex items-center gap-1.5 z-10">
                                                 {isDone && (
-                                                    <span className="bg-emerald-500 text-slate-950 font-black px-2 py-0.5 rounded-full text-[10px] shadow-sm flex items-center gap-1">
-                                                        <Check className="w-3 h-3 stroke-[3]" /> Done Today
+                                                    <span className="bg-[#047857] dark:bg-[#34D399] text-white dark:text-[#04130D] font-bold px-2.5 py-0.5 rounded-full text-[10px] inline-flex items-center gap-1 shadow-sm">
+                                                        <Check className="w-3 h-3 stroke-[3]" /> Done today
                                                     </span>
                                                 )}
-                                                <span className="bg-black/70 backdrop-blur-sm text-white px-2 py-0.5 rounded-full text-[10px] font-bold border border-white/20">
+                                                <span className="bg-black/65 backdrop-blur-sm text-white px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-white/15">
                                                     {routine.level}
                                                 </span>
                                             </div>
 
-                                            <div className="absolute bottom-2.5 left-3.5 right-3.5">
-                                                <span className="text-[9px] sm:text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-lg uppercase tracking-wider">
+                                            <div className="absolute bottom-3 left-4 z-10">
+                                                <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-sm ${badgeTone.pill}`}>
                                                     {routine.badge}
                                                 </span>
-                                                <h4 className="text-sm font-bold text-white mt-1 line-clamp-1">
-                                                    {routine.title}
-                                                </h4>
                                             </div>
                                         </div>
 
-                                        <div className="p-3.5 sm:p-4 space-y-3 flex-1 flex flex-col justify-between">
-                                            <div className="flex items-center justify-between text-[11px] sm:text-xs font-bold text-slate-400 dark:text-white/40">
-                                                <span className="flex items-center gap-1 text-orange-500">
-                                                    <Flame className="w-3.5 h-3.5" /> ~{routine.calories} kcal
-                                                </span>
-                                                <span className="flex items-center gap-1 text-emerald-600 dark:text-green-400">
-                                                    <Clock className="w-3.5 h-3.5" /> {routine.duration}
-                                                </span>
-                                                <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
-                                                    <Activity className="w-3.5 h-3.5" /> {routine.exercises.length} moves
-                                                </span>
+                                        <div className="p-4 pt-3 space-y-3.5 flex-1 flex flex-col justify-between">
+                                            <div className="space-y-2">
+                                                <h4 className="text-base font-bold text-[#0B1F17] dark:text-[#ECF7F1] leading-snug">
+                                                    {routine.title}
+                                                </h4>
+                                                <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#4B6358] dark:text-[#93AFA2]">
+                                                    <span className="flex items-center gap-1 text-[#B45309] dark:text-[#FBBF24]">
+                                                        <Flame className="w-3.5 h-3.5" /> ~{routine.calories} kcal
+                                                    </span>
+                                                    <span className="flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA]">
+                                                        <Clock className="w-3.5 h-3.5" /> {routine.duration}
+                                                    </span>
+                                                    <span className="flex items-center gap-1 text-[#047857] dark:text-[#34D399]">
+                                                        <Activity className="w-3.5 h-3.5" /> {routine.exercises.length} moves
+                                                    </span>
+                                                </div>
                                             </div>
 
-                                            <div className="space-y-1 bg-slate-50 dark:bg-black/40 p-2.5 rounded-xl sm:rounded-2xl border border-slate-100 dark:border-white/10">
+                                            <div className="space-y-2 bg-[#EEF5F1] dark:bg-[#14271F] p-3 rounded-xl border border-[#DCE8E1] dark:border-[#1B332A]">
                                                 {routine.exercises.slice(0, 3).map((ex, idx) => (
-                                                    <div key={idx} className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
-                                                        <span className="truncate font-medium">· {ex.name}</span>
-                                                        <span className="text-[10px] sm:text-[11px] font-bold text-slate-400">{ex.target}</span>
+                                                    <div key={idx} className="flex items-center justify-between gap-2 text-xs">
+                                                        <span className="truncate font-medium text-[#0B1F17] dark:text-[#ECF7F1]">{ex.name}</span>
+                                                        <span className="text-[11px] text-[#647D71] dark:text-[#678578] tabular-nums shrink-0">{ex.target}</span>
                                                     </div>
                                                 ))}
                                                 {routine.exercises.length > 3 && (
-                                                    <p className="text-[10px] text-slate-400 italic pt-0.5">
-                                                        + {routine.exercises.length - 3} more movements
+                                                    <p className="text-[11px] font-semibold text-[#047857] dark:text-[#34D399] pt-0.5">
+                                                        +{routine.exercises.length - 3} more moves
                                                     </p>
                                                 )}
                                             </div>
@@ -2146,10 +2169,10 @@ export default function Workouts() {
                                             <button
                                                 type="button"
                                                 onClick={() => setActiveWorkout(routine)}
-                                                className={`w-full text-xs py-2.5 rounded-xl flex items-center justify-center gap-2 font-bold transition-all ${isDone ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30' : 'btn-primary'}`}
+                                                className="w-full min-h-[42px] text-xs py-2.5 rounded-xl flex items-center justify-center gap-2 font-semibold transition-colors bg-[#DDF5E8]/70 hover:bg-[#DDF5E8] border border-[#047857]/30 text-[#047857] dark:bg-[#11382B]/80 dark:hover:bg-[#11382B] dark:border-[#34D399]/35 dark:text-[#34D399]"
                                             >
-                                                <Play className="w-3.5 h-3.5 fill-current" />
-                                                <span>{isDone ? 'Re-start Routine (Done ✓)' : 'Start Routine (+15 🪙)'}</span>
+                                                <Play className="w-3.5 h-3.5" />
+                                                <span>{isDone ? 'Replay workout (Done)' : 'Start workout'}</span>
                                             </button>
                                         </div>
                                     </div>
@@ -2464,53 +2487,88 @@ export default function Workouts() {
                                 </button>
                             </div>
                         ) : (
-                            <div className="space-y-2.5">
-                                {workoutHistory.map((item) => (
-                                    <div
-                                        key={item.id}
-                                        className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:border-emerald-500/40"
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center font-bold text-lg shrink-0">
-                                                {item.icon || '💪'}
+                            <div className="space-y-3">
+                                <div className="space-y-2.5">
+                                    {paginatedWorkoutHistory.map((item) => (
+                                        <div
+                                            key={item.id}
+                                            className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-black/40 border border-slate-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all hover:border-emerald-500/40"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center font-bold text-lg shrink-0">
+                                                    {item.icon || '💪'}
+                                                </div>
+                                                <div className="space-y-0.5">
+                                                    <div className="flex items-center gap-2">
+                                                        <h5 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                                                            {item.title}
+                                                        </h5>
+                                                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                                            {item.category}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex flex-wrap items-center gap-3 text-[10px] sm:text-[11px] text-slate-400">
+                                                        <span>📅 {item.date} at {item.time}</span>
+                                                        <span>⏱️ {item.duration}</span>
+                                                        <span>🎯 {item.exercisesCount} movement{item.exercisesCount !== 1 ? 's' : ''}</span>
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <div className="space-y-0.5">
+
+                                            <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/50 dark:border-white/5">
                                                 <div className="flex items-center gap-2">
-                                                    <h5 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                                                        {item.title}
-                                                    </h5>
-                                                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                                                        {item.category}
+                                                    <span className="text-xs font-black text-orange-500 bg-orange-500/10 px-2 py-1 rounded-lg">
+                                                        🔥 {item.calories} kcal
+                                                    </span>
+                                                    <span className="text-xs font-bold text-amber-500 bg-amber-500/10 px-2 py-1 rounded-lg">
+                                                        🪙 +15 Coins
                                                     </span>
                                                 </div>
-                                                <div className="flex flex-wrap items-center gap-3 text-[10px] sm:text-[11px] text-slate-400">
-                                                    <span>📅 {item.date} at {item.time}</span>
-                                                    <span>⏱️ {item.duration}</span>
-                                                    <span>🎯 {item.exercisesCount} movement{item.exercisesCount !== 1 ? 's' : ''}</span>
-                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteHistoryItem(item.id)}
+                                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                                                    title="Delete this log entry"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
                                             </div>
                                         </div>
+                                    ))}
+                                </div>
 
-                                        <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/50 dark:border-white/5">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-xs font-black text-orange-500 bg-orange-500/10 px-2 py-1 rounded-lg">
-                                                    🔥 {item.calories} kcal
-                                                </span>
-                                                <span className="text-xs font-bold text-amber-500 bg-amber-500/10 px-2 py-1 rounded-lg">
-                                                    🪙 +15 Coins
-                                                </span>
-                                            </div>
+                                {totalLogPages > 1 && (
+                                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-2 border-t border-slate-200/60 dark:border-white/10">
+                                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                            Showing {(logsPage - 1) * LOGS_PER_PAGE + 1}–{Math.min(logsPage * LOGS_PER_PAGE, workoutHistory.length)} of {workoutHistory.length} logs
+                                        </span>
+                                        <div className="flex items-center gap-1.5">
                                             <button
                                                 type="button"
-                                                onClick={() => handleDeleteHistoryItem(item.id)}
-                                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                                                title="Delete this log entry"
+                                                onClick={() => setLogsPage((p) => Math.max(1, p - 1))}
+                                                disabled={logsPage === 1}
+                                                aria-label="Previous workout logs page"
+                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-white/10 bg-white dark:bg-black/30 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40 disabled:opacity-40 disabled:pointer-events-none transition-colors"
                                             >
-                                                <Trash2 className="w-3.5 h-3.5" />
+                                                <ChevronLeft className="w-3.5 h-3.5" />
+                                                <span>Prev</span>
+                                            </button>
+                                            <span className="px-2.5 py-1 text-xs font-bold text-slate-700 dark:text-slate-200">
+                                                {logsPage} / {totalLogPages}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setLogsPage((p) => Math.min(totalLogPages, p + 1))}
+                                                disabled={logsPage === totalLogPages}
+                                                aria-label="Next workout logs page"
+                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-white/10 bg-white dark:bg-black/30 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                                            >
+                                                <span>Next</span>
+                                                <ChevronRight className="w-3.5 h-3.5" />
                                             </button>
                                         </div>
                                     </div>
-                                ))}
+                                )}
                             </div>
                         )}
                     </div>

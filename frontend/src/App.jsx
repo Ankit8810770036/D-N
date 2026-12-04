@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
-import { Toaster } from 'react-hot-toast'
+import toast, { Toaster, useToasterStore } from 'react-hot-toast'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ThemeProvider } from './context/ThemeContext'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -18,6 +18,30 @@ function ScrollToTop() {
             if (document.body) document.body.scrollTop = 0
         }
     }, [pathname])
+
+    return null
+}
+
+function ToastAutoDismissGuard() {
+    const { toasts } = useToasterStore()
+
+    useEffect(() => {
+        const visible = toasts.filter((t) => t.visible)
+
+        if (visible.length > 3) {
+            visible.slice(3).forEach((t) => toast.dismiss(t.id))
+        }
+
+        const timers = visible
+            .filter((t) => t.type !== 'loading')
+            .map((t) => {
+                const elapsed = Date.now() - (t.createdAt || Date.now())
+                const remaining = Math.max(0, 3000 - elapsed)
+                return setTimeout(() => toast.dismiss(t.id), remaining)
+            })
+
+        return () => timers.forEach(clearTimeout)
+    }, [toasts])
 
     return null
 }
@@ -184,17 +208,18 @@ export default function App() {
                         <ScrollToTop />
                         <AppRoutes />
                         <InstallPrompt />
+                        <ToastAutoDismissGuard />
                         <Toaster
                             position="top-right"
                             toastOptions={{
-                                duration: 2000,
+                                duration: 3000,
                                 style: { borderRadius: '12px', fontFamily: 'Inter, sans-serif', fontWeight: 500 },
                                 success: {
-                                    duration: 2000,
+                                    duration: 3000,
                                     iconTheme: { primary: '#2d6a4f', secondary: '#fff' }
                                 },
                                 error: {
-                                    duration: 2000
+                                    duration: 3000
                                 }
                             }}
                         />

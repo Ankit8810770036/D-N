@@ -7,6 +7,7 @@ use App\Http\Controllers\API\FeedbackController;
 use App\Http\Controllers\API\FoodController;
 use App\Http\Controllers\API\HealthProfileController;
 use App\Http\Controllers\API\ProgressController;
+use App\Http\Controllers\API\PushSubscriptionController;
 use App\Http\Controllers\API\ReportController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -114,6 +115,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get ('/profile',             [HealthProfileController::class, 'show']);
     Route::put ('/profile/update',      [HealthProfileController::class, 'update']);
     Route::post('/profile/recalibrate', [HealthProfileController::class, 'recalibrate']);
+
+    // Reminder Preferences & Web Push Subscriptions
+    Route::put ('/reminders/preferences', [PushSubscriptionController::class, 'updatePreferences']);
+    Route::get ('/push/public-key',       [PushSubscriptionController::class, 'publicKey']);
+    Route::post('/push/subscribe',        [PushSubscriptionController::class, 'subscribe'])->middleware('throttle:20,1');
+    Route::post('/push/unsubscribe',      [PushSubscriptionController::class, 'unsubscribe'])->middleware('throttle:20,1');
+    Route::post('/push/test',             [PushSubscriptionController::class, 'sendTest'])->middleware('throttle:5,1');
 
     // Diet Planner
     Route::post('/generate-plan',           [DietPlannerController::class, 'generatePlan']);

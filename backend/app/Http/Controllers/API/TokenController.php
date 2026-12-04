@@ -61,7 +61,7 @@ class TokenController extends Controller
     /**
      * POST /tokens/redeem
      * Handles both:
-     *   type = 'free'     → spend 500 coins, activate Premium immediately (no payment)
+     *   type = 'free'     → spend 2000 coins, activate Premium immediately (no payment)
      *   type = 'discount' → spend coins for INR discount, returns discounted amount for Razorpay
      */
     public function redeem(Request $request)
@@ -81,7 +81,7 @@ class TokenController extends Controller
 
         // ── Option A: Full free redemption ────────────────────────────────────
         if ($type === 'free') {
-            $cost = 500;
+            $cost = 2000;
             try {
                 $this->tokens->spend($user, 'premium_redeem', $cost, [
                     'plan' => 'premium',

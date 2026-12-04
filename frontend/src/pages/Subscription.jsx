@@ -103,7 +103,7 @@ function PaymentModal({ user, tokenBalance = 0, onPay, onRedeemFree, onRedeemDis
     const discountINR  = discountCoins === 200 ? 100 : 250;
     const finalINR     = 499 - discountINR;
     const numericBalance = Number(tokenBalance) || 0;
-    const canFree      = numericBalance >= 500;
+    const canFree      = numericBalance >= 2000;
     const canDiscount  = numericBalance >= discountCoins;
 
     return (
@@ -194,9 +194,9 @@ function PaymentModal({ user, tokenBalance = 0, onPay, onRedeemFree, onRedeemDis
                             }`}>
                                 <div className="flex items-center justify-between mb-1">
                                     <span className="font-bold text-gray-900 dark:text-white">🎁 Free 1-Month Premium</span>
-                                    <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">500 🪙</span>
+                                    <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">2000 🪙</span>
                                 </div>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Spend 500 coins — no payment required!</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Spend 2000 coins — no payment required!</p>
                                 <button
                                     id="redeem-free-btn"
                                     onClick={onRedeemFree}
@@ -204,7 +204,7 @@ function PaymentModal({ user, tokenBalance = 0, onPay, onRedeemFree, onRedeemDis
                                     className="w-full py-2.5 rounded-xl font-bold text-sm bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
                                 >
                                     {isLoading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : '🎁'}
-                                    {canFree ? 'Redeem for Free' : `Need ${Math.max(0, 500 - numericBalance)} more coins`}
+                                    {canFree ? 'Redeem for Free' : `Need ${Math.max(0, 2000 - numericBalance)} more coins`}
                                 </button>
                             </div>
 

@@ -5,8 +5,9 @@ import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
-import { Camera, Trash2, User as UserIcon, Lock, Bell, Download, FileText, ShieldCheck, Eye, EyeOff, X, Check } from 'lucide-react'
+import { Camera, Trash2, User as UserIcon, Lock, Bell, Clock, Download, FileText, ShieldCheck, Eye, EyeOff, X, Check } from 'lucide-react'
 import CustomSelect from '../components/CustomSelect'
+import { getPushPermission, isPushSupported, sendTestPush, subscribeToPush, unsubscribeFromPush } from '../utils/pushNotifications'
 
 const activityLevels = [
     { value: 'sedentary', label: 'Sedentary', desc: 'Little or no exercise' },
@@ -45,25 +46,130 @@ export default function Profile() {
     const [showPasswords, setShowPasswords] = useState({ current: false, next: false, confirm: false })
     const [exportingPdf, setExportingPdf] = useState(false)
     const [showSafetyModal, setShowSafetyModal] = useState(false)
+    const DEFAULT_REMINDER_SCHEDULE = {
+        breakfast_time: '08:30',
+        lunch_time: '13:00',
+        dinner_time: '20:00',
+        workout_time: '18:00',
+        hydration_interval_mins: 120,
+    }
     const remindersKey = `metrivita_reminders_${authUser?.id || 'guest'}`
     const [reminders, setReminders] = useState(() => {
         try {
             const saved = localStorage.getItem(`metrivita_reminders_${authUser?.id || 'guest'}`)
-            return saved ? JSON.parse(saved) : { meal: true, hydration: true, workout: false }
+            if (saved) {
+                const parsed = JSON.parse(saved)
+                return { meal: Boolean(parsed.meal), hydration: Boolean(parsed.hydration), workout: Boolean(parsed.workout) }
+            }
+            return { meal: true, hydration: true, workout: false }
         } catch {
             return { meal: true, hydration: true, workout: false }
         }
     })
+    const [reminderSchedule, setReminderSchedule] = useState(() => {
+        try {
+            const saved = localStorage.getItem(`metrivita_reminders_${authUser?.id || 'guest'}`)
+            const parsed = saved ? JSON.parse(saved) : null
+            return { ...DEFAULT_REMINDER_SCHEDULE, ...(parsed?.schedule || {}) }
+        } catch {
+            return DEFAULT_REMINDER_SCHEDULE
+        }
+    })
+    const [showScheduleEditor, setShowScheduleEditor] = useState(false)
+    const [pushPermission, setPushPermission] = useState(() => getPushPermission())
+    const [pushBusy, setPushBusy] = useState(false)
 
-    const toggleReminder = (key) => {
-        setReminders(prev => {
-            const next = { ...prev, [key]: !prev[key] }
+    useEffect(() => {
+        const serverPrefs = authUser?.profile?.reminder_preferences
+        if (serverPrefs && typeof serverPrefs === 'object') {
+            const normalized = {
+                meal: Boolean(serverPrefs.meal),
+                hydration: Boolean(serverPrefs.hydration),
+                workout: Boolean(serverPrefs.workout),
+            }
+            const nextSchedule = { ...DEFAULT_REMINDER_SCHEDULE, ...(serverPrefs.schedule || {}) }
+            setReminders(normalized)
+            setReminderSchedule(nextSchedule)
             try {
-                localStorage.setItem(remindersKey, JSON.stringify(next))
+                localStorage.setItem(remindersKey, JSON.stringify({ ...normalized, schedule: nextSchedule }))
             } catch { /* ignore */ }
-            toast.success('Reminder preference saved')
-            return next
-        })
+        }
+    }, [authUser?.profile?.reminder_preferences, remindersKey])
+
+    const toggleReminder = async (key) => {
+        const next = { ...reminders, [key]: !reminders[key] }
+        setReminders(next)
+        try {
+            localStorage.setItem(remindersKey, JSON.stringify({ ...next, schedule: reminderSchedule }))
+        } catch { /* ignore */ }
+
+        setPushBusy(true)
+        try {
+            await api.put('/reminders/preferences', { ...next, schedule: reminderSchedule })
+            const anyEnabled = next.meal || next.hydration || next.workout
+
+            if (next[key] && isPushSupported()) {
+                const subRes = await subscribeToPush()
+                setPushPermission(getPushPermission())
+                if (subRes.ok) {
+                    toast.success('Reminder saved & phone push enabled')
+                } else if (subRes.reason === 'denied') {
+                    toast.error('Notifications blocked in browser settings')
+                } else {
+                    toast.success('Reminder preference saved')
+                }
+            } else if (!anyEnabled && isPushSupported()) {
+                await unsubscribeFromPush()
+                toast.success('All reminders turned off')
+            } else {
+                toast.success('Reminder preference saved')
+            }
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to update reminder preference')
+        } finally {
+            setPushBusy(false)
+        }
+    }
+
+    const handleSaveSchedule = async (e) => {
+        e.preventDefault()
+        setPushBusy(true)
+        try {
+            await api.put('/reminders/preferences', { ...reminders, schedule: reminderSchedule })
+            try {
+                localStorage.setItem(remindersKey, JSON.stringify({ ...reminders, schedule: reminderSchedule }))
+            } catch { /* ignore */ }
+            toast.success('Reminder times updated')
+            setShowScheduleEditor(false)
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to save reminder times')
+        } finally {
+            setPushBusy(false)
+        }
+    }
+
+    const handleSendTestReminder = async () => {
+        setPushBusy(true)
+        try {
+            if (isPushSupported()) {
+                const subRes = await subscribeToPush()
+                setPushPermission(getPushPermission())
+                if (!subRes.ok) {
+                    toast.error(
+                        subRes.reason === 'denied'
+                            ? 'Please allow notifications in your browser/phone settings first'
+                            : 'Browser push is not supported on this device'
+                    )
+                    return
+                }
+            }
+            const res = await sendTestPush()
+            toast.success(res.message || 'Test push notification sent!')
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Failed to send test notification')
+        } finally {
+            setPushBusy(false)
+        }
     }
 
     const handleChangePassword = async (e) => {
@@ -682,6 +788,110 @@ export default function Profile() {
                                         )
                                     })}
                                 </div>
+
+                                {showScheduleEditor && (
+                                    <form
+                                        onSubmit={handleSaveSchedule}
+                                        className="p-4 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                                Customize Reminder Times (IST)
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setReminderSchedule(DEFAULT_REMINDER_SCHEDULE)}
+                                                className="text-[11px] font-semibold text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors"
+                                            >
+                                                Reset defaults
+                                            </button>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Breakfast
+                                                </label>
+                                                <input
+                                                    type="time"
+                                                    value={reminderSchedule.breakfast_time}
+                                                    onChange={(e) => setReminderSchedule((s) => ({ ...s, breakfast_time: e.target.value }))}
+                                                    className="input-field w-full text-xs py-1.5"
+                                                    required
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Lunch
+                                                </label>
+                                                <input
+                                                    type="time"
+                                                    value={reminderSchedule.lunch_time}
+                                                    onChange={(e) => setReminderSchedule((s) => ({ ...s, lunch_time: e.target.value }))}
+                                                    className="input-field w-full text-xs py-1.5"
+                                                    required
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Dinner
+                                                </label>
+                                                <input
+                                                    type="time"
+                                                    value={reminderSchedule.dinner_time}
+                                                    onChange={(e) => setReminderSchedule((s) => ({ ...s, dinner_time: e.target.value }))}
+                                                    className="input-field w-full text-xs py-1.5"
+                                                    required
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Workout
+                                                </label>
+                                                <input
+                                                    type="time"
+                                                    value={reminderSchedule.workout_time}
+                                                    onChange={(e) => setReminderSchedule((s) => ({ ...s, workout_time: e.target.value }))}
+                                                    className="input-field w-full text-xs py-1.5"
+                                                    required
+                                                />
+                                            </div>
+                                            <div className="col-span-2 sm:col-span-1">
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Hydration
+                                                </label>
+                                                <CustomSelect
+                                                    value={String(reminderSchedule.hydration_interval_mins)}
+                                                    onChange={(val) => setReminderSchedule((s) => ({ ...s, hydration_interval_mins: Number(val) }))}
+                                                    size="sm"
+                                                    options={[
+                                                        { value: '60', label: 'Every 1 hour' },
+                                                        { value: '120', label: 'Every 2 hours' },
+                                                        { value: '180', label: 'Every 3 hours' },
+                                                        { value: '240', label: 'Every 4 hours' },
+                                                    ]}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="flex justify-end gap-2 pt-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowScheduleEditor(false)}
+                                                className="btn-secondary text-xs px-3 py-1.5"
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="submit"
+                                                disabled={pushBusy}
+                                                className="btn-primary text-xs px-4 py-1.5"
+                                            >
+                                                {pushBusy ? 'Saving...' : 'Save Schedule'}
+                                            </button>
+                                        </div>
+                                    </form>
+                                )}
                             </div>
                         )}
 
@@ -1025,15 +1235,44 @@ export default function Profile() {
 
                             {/* Notification / Reminder Preferences */}
                             <div className="pt-5 border-t border-slate-200/80 dark:border-white/10 space-y-3">
-                                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                    <Bell className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                    <span>Reminder Preferences</span>
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        <Bell className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                        <span>Reminder Preferences</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                            pushPermission === 'granted'
+                                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                                : pushPermission === 'denied'
+                                                    ? 'bg-rose-500/15 text-rose-500'
+                                                    : 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400'
+                                        }`}>
+                                            {pushPermission === 'granted' ? 'Push Active' : pushPermission === 'denied' ? 'Push Blocked' : 'Push Ready'}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowScheduleEditor((v) => !v)}
+                                            className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 hover:border-emerald-500/40 inline-flex items-center gap-1 transition-colors"
+                                        >
+                                            <Clock className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                            <span>{showScheduleEditor ? 'Hide Times' : 'Adjust Times'}</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleSendTestReminder}
+                                            disabled={pushBusy}
+                                            className="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50 transition-colors"
+                                        >
+                                            Send Test
+                                        </button>
+                                    </div>
                                 </div>
                                 <div className="grid sm:grid-cols-3 gap-2.5">
                                     {[
-                                        { key: 'meal', title: 'Meal Reminders', desc: 'Daily meal window nudges' },
-                                        { key: 'hydration', title: 'Hydration Nudges', desc: 'Daily water intake target' },
-                                        { key: 'workout', title: 'Workout Reminders', desc: 'Daily movement check-in' },
+                                        { key: 'meal', title: 'Meal Reminders', desc: `${reminderSchedule.breakfast_time}, ${reminderSchedule.lunch_time}, ${reminderSchedule.dinner_time}` },
+                                        { key: 'hydration', title: 'Hydration Nudges', desc: `Every ${reminderSchedule.hydration_interval_mins / 60}h (9 AM–9 PM)` },
+                                        { key: 'workout', title: 'Workout Reminders', desc: `Daily at ${reminderSchedule.workout_time}` },
                                     ].map(item => {
                                         const enabled = Boolean(reminders[item.key])
                                         return (
@@ -1058,6 +1297,110 @@ export default function Profile() {
                                         )
                                     })}
                                 </div>
+
+                                {showScheduleEditor && (
+                                    <form
+                                        onSubmit={handleSaveSchedule}
+                                        className="p-4 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                                Customize Reminder Times (IST)
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setReminderSchedule(DEFAULT_REMINDER_SCHEDULE)}
+                                                className="text-[11px] font-semibold text-slate-500 hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 transition-colors"
+                                            >
+                                                Reset defaults
+                                            </button>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Breakfast
+                                                </label>
+                                                <input
+                                                    type="time"
+                                                    value={reminderSchedule.breakfast_time}
+                                                    onChange={(e) => setReminderSchedule((s) => ({ ...s, breakfast_time: e.target.value }))}
+                                                    className="input-field w-full text-xs py-1.5"
+                                                    required
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Lunch
+                                                </label>
+                                                <input
+                                                    type="time"
+                                                    value={reminderSchedule.lunch_time}
+                                                    onChange={(e) => setReminderSchedule((s) => ({ ...s, lunch_time: e.target.value }))}
+                                                    className="input-field w-full text-xs py-1.5"
+                                                    required
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Dinner
+                                                </label>
+                                                <input
+                                                    type="time"
+                                                    value={reminderSchedule.dinner_time}
+                                                    onChange={(e) => setReminderSchedule((s) => ({ ...s, dinner_time: e.target.value }))}
+                                                    className="input-field w-full text-xs py-1.5"
+                                                    required
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Workout
+                                                </label>
+                                                <input
+                                                    type="time"
+                                                    value={reminderSchedule.workout_time}
+                                                    onChange={(e) => setReminderSchedule((s) => ({ ...s, workout_time: e.target.value }))}
+                                                    className="input-field w-full text-xs py-1.5"
+                                                    required
+                                                />
+                                            </div>
+                                            <div className="col-span-2 sm:col-span-1">
+                                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                                    Hydration
+                                                </label>
+                                                <CustomSelect
+                                                    value={String(reminderSchedule.hydration_interval_mins)}
+                                                    onChange={(val) => setReminderSchedule((s) => ({ ...s, hydration_interval_mins: Number(val) }))}
+                                                    size="sm"
+                                                    options={[
+                                                        { value: '60', label: 'Every 1 hour' },
+                                                        { value: '120', label: 'Every 2 hours' },
+                                                        { value: '180', label: 'Every 3 hours' },
+                                                        { value: '240', label: 'Every 4 hours' },
+                                                    ]}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="flex justify-end gap-2 pt-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowScheduleEditor(false)}
+                                                className="btn-secondary text-xs px-3 py-1.5"
+                                            >
+                                                Cancel
+                                            </button>
+                                            <button
+                                                type="submit"
+                                                disabled={pushBusy}
+                                                className="btn-primary text-xs px-4 py-1.5"
+                                            >
+                                                {pushBusy ? 'Saving...' : 'Save Schedule'}
+                                            </button>
+                                        </div>
+                                    </form>
+                                )}
                             </div>
 
                             {/* Export My Health Data */}

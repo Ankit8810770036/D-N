@@ -1,4 +1,4 @@
-const CACHE_NAME = 'metrivita-v3';
+const CACHE_NAME = 'metrivita-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -91,6 +91,58 @@ self.addEventListener('fetch', (event) => {
         .catch(() => cachedResponse);
 
       return cachedResponse || fetchPromise;
+    })
+  );
+});
+
+// Web Push: Display incoming reminder notifications even when the app is closed
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'MetriVita Reminder',
+    body: 'Time for your daily health check-in!',
+    url: '/dashboard',
+    tag: 'metrivita-reminder',
+  };
+
+  if (event.data) {
+    try {
+      data = { ...data, ...event.data.json() };
+    } catch {
+      data.body = event.data.text() || data.body;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: '/icon-192.svg',
+      badge: '/favicon.svg',
+      tag: data.tag || 'metrivita-reminder',
+      renotify: true,
+      data: { url: data.url || '/dashboard' },
+    })
+  );
+});
+
+// Focus existing app window or open target route when user taps the notification
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || '/dashboard';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(targetUrl);
+          }
+          return client;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
     })
   );
 });

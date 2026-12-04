@@ -80,7 +80,7 @@ class CoreFeaturesVerificationTest extends TestCase
 
         $plan = MealPlan::create([
             'user_id'        => $user->id,
-            'date'           => now()->toDateString(),
+            'date'           => now('Asia/Kolkata')->toDateString(),
             'total_calories' => 300,
         ]);
 
@@ -178,8 +178,8 @@ class CoreFeaturesVerificationTest extends TestCase
         ]);
         $fb2->assertCreated()->assertJson(['coins_awarded' => 0]);
 
-        // Redeem 500 coins for free month of Premium
-        app(TokenService::class)->award($user, 'bonus_test', 500);
+        // Redeem 2000 coins for free month of Premium
+        app(TokenService::class)->award($user, 'bonus_test', 2000);
         $redeem = $this->actingAs($user, 'sanctum')->postJson('/api/tokens/redeem', [
             'type' => 'free',
         ]);
@@ -209,5 +209,73 @@ class CoreFeaturesVerificationTest extends TestCase
             'razorpay_signature'  => $sig,
         ])->assertOk();
         $this->assertSame('premium', $user->fresh()->plan_type);
+    }
+
+    public function test_log_progress_accepts_ist_today_when_utc_is_previous_day(): void
+    {
+        $user = User::factory()->create();
+
+        // 19:00 UTC on Dec 4 = 00:30 IST on Dec 5
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 12, 4, 19, 0, 0, 'UTC'));
+        try {
+            $res = $this->actingAs($user, 'sanctum')->postJson('/api/log-progress', [
+                'date' => '2026-12-05',
+                'workout_done' => true,
+                'notes' => 'Completed: Bodyweight Squats',
+            ]);
+            $res->assertCreated();
+
+            $tooFuture = $this->actingAs($user, 'sanctum')->postJson('/api/log-progress', [
+                'date' => '2026-12-06',
+                'workout_done' => true,
+            ]);
+            $tooFuture->assertStatus(422);
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
+    }
+
+    public function test_reminder_preferences_and_push_subscription_lifecycle(): void
+    {
+        $user = User::factory()->create();
+
+        $prefRes = $this->actingAs($user, 'sanctum')->putJson('/api/reminders/preferences', [
+            'meal' => true,
+            'hydration' => false,
+            'workout' => true,
+            'schedule' => [
+                'breakfast_time' => '09:00',
+                'lunch_time' => '13:30',
+                'dinner_time' => '20:30',
+                'workout_time' => '17:45',
+                'hydration_interval_mins' => 180,
+            ],
+        ]);
+        $prefRes->assertOk()->assertJsonPath('reminder_preferences.meal', true)
+            ->assertJsonPath('reminder_preferences.hydration', false)
+            ->assertJsonPath('reminder_preferences.workout', true)
+            ->assertJsonPath('reminder_preferences.schedule.breakfast_time', '09:00')
+            ->assertJsonPath('reminder_preferences.schedule.hydration_interval_mins', 180);
+
+        $subRes = $this->actingAs($user, 'sanctum')->postJson('/api/push/subscribe', [
+            'endpoint' => 'https://fcm.googleapis.com/fcm/send/test-endpoint-123',
+            'keys' => [
+                'p256dh' => 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
+                'auth' => 'tBHItJI5svbpez7KI4CCXg',
+            ],
+        ]);
+        $subRes->assertCreated();
+        $this->assertDatabaseHas('push_subscriptions', [
+            'user_id' => $user->id,
+            'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/test-endpoint-123'),
+        ]);
+
+        $unsubRes = $this->actingAs($user, 'sanctum')->postJson('/api/push/unsubscribe', [
+            'endpoint' => 'https://fcm.googleapis.com/fcm/send/test-endpoint-123',
+        ]);
+        $unsubRes->assertOk();
+        $this->assertDatabaseMissing('push_subscriptions', [
+            'user_id' => $user->id,
+        ]);
     }
 }

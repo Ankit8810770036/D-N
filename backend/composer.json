@@ -12,6 +12,7 @@
         "laravel/octane": "*",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10.1",
+        "minishlink/web-push": "^11.0",
         "predis/predis": "^3.6",
         "spatie/laravel-permission": "^6.25"
     },

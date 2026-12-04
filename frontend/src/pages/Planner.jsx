@@ -113,7 +113,7 @@ export default function Planner() {
             queryClient.invalidateQueries({ queryKey: ['mealPlan'] })
             queryClient.invalidateQueries({ queryKey: ['groceryList'] })
             queryClient.invalidateQueries({ queryKey: ['grocery-list'] })
-            toast.success(res.data?.message || '7-Day AI Weekly Meal Plan generated successfully! 🥗', { duration: 4500 })
+            toast.success(res.data?.message || '7-Day AI Weekly Meal Plan generated successfully! 🥗', { duration: 3000 })
             setShowAiWeeklyModal(false)
         } catch (err) {
             toast.error(err.response?.data?.message || 'Failed to generate AI Weekly Plan.')

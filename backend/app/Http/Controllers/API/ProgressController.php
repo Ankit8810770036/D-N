@@ -26,11 +26,13 @@ class ProgressController extends Controller
             'notes'                => 'nullable|string|max:500',
         ]);
 
-        $date = $validated['date'] ?? Carbon::today()->toDateString();
-        $minDate = Carbon::today()->subDays(30)->toDateString();
-        $todayStr = Carbon::today()->toDateString();
+        $appToday = Carbon::now('Asia/Kolkata')->toDateString();
+        $utcToday = Carbon::today('UTC')->toDateString();
+        $maxAllowedDate = max($appToday, Carbon::now('UTC')->addHours(14)->toDateString());
+        $date = $validated['date'] ?? $appToday;
+        $minDate = Carbon::parse($utcToday)->subDays(30)->toDateString();
 
-        if ($date < $minDate || $date > $todayStr) {
+        if ($date < $minDate || $date > $maxAllowedDate) {
             return response()->json([
                 'message' => 'Progress can only be logged for today or within the past 30 days.'
             ], 422);

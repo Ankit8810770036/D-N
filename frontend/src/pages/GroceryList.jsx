@@ -413,8 +413,8 @@ const GroceryList = () => {
                                             onClick={() => handleToggle(item)}
                                             className={`card p-4 group cursor-pointer transition-all border flex items-center justify-between gap-4
                                                 ${item.is_bought
-                                                    ? 'bg-slate-50/60 dark:bg-[#060E0B]/40 border-slate-100 dark:border-white/10 opacity-60'
-                                                    : 'hover:border-emerald-300 bg-white dark:bg-[#060E0B]/90 border-slate-200/70 dark:border-white/10 hover:border-emerald-500/40 hover:shadow-md hover:-translate-y-0.5'
+                                                    ? 'bg-slate-50/60 dark:bg-[#0E1B16]/50 border-slate-100 dark:border-[#1B332A]/70 opacity-60'
+                                                    : 'hover:border-emerald-300 bg-white dark:bg-[#0E1B16] border-slate-200/70 dark:border-[#1B332A] hover:border-emerald-500/40 dark:hover:border-[#34D399]/40 hover:shadow-md hover:-translate-y-0.5'
                                                 }`}
                                         >
                                             <div className="flex items-center gap-4 flex-1 min-w-0">
