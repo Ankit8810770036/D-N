@@ -21,7 +21,6 @@ class SendPushNotificationJob implements ShouldQueue
         public int $userId,
         public array $payload
     ) {
-        $this->onQueue('metrivita-queue');
     }
 
     public function handle(WebPushService $webPush): void
