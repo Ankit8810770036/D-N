@@ -135,15 +135,31 @@ export default function Profile() {
     const handleSaveSchedule = async (e) => {
         e.preventDefault()
         setPushBusy(true)
+        const normalizedSchedule = {
+            breakfast_time: String(reminderSchedule.breakfast_time || '08:30').slice(0, 5),
+            lunch_time: String(reminderSchedule.lunch_time || '13:00').slice(0, 5),
+            dinner_time: String(reminderSchedule.dinner_time || '20:00').slice(0, 5),
+            workout_time: String(reminderSchedule.workout_time || '18:00').slice(0, 5),
+            hydration_interval_mins: Number(reminderSchedule.hydration_interval_mins || 120),
+        }
         try {
-            await api.put('/reminders/preferences', { ...reminders, schedule: reminderSchedule })
+            await api.put('/reminders/preferences', {
+                meal: Boolean(reminders.meal),
+                hydration: Boolean(reminders.hydration),
+                workout: Boolean(reminders.workout),
+                schedule: normalizedSchedule,
+            })
+            setReminderSchedule(normalizedSchedule)
             try {
-                localStorage.setItem(remindersKey, JSON.stringify({ ...reminders, schedule: reminderSchedule }))
+                localStorage.setItem(remindersKey, JSON.stringify({ ...reminders, schedule: normalizedSchedule }))
             } catch { /* ignore */ }
             toast.success('Reminder times updated')
             setShowScheduleEditor(false)
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to save reminder times')
+            const firstValidationErr = err.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null
+            toast.error(firstValidationErr || err.response?.data?.message || 'Failed to save reminder times')
         } finally {
             setPushBusy(false)
         }
@@ -1279,11 +1295,10 @@ export default function Profile() {
                                                 key={item.key}
                                                 type="button"
                                                 onClick={() => toggleReminder(item.key)}
-                                                className={`p-3 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${
-                                                    enabled
-                                                        ? 'border-[#047857]/50 bg-[#DDF5E8] text-[#0B1F17] dark:bg-[#11382B] dark:text-[#ECF7F1] dark:border-[#34D399]/45'
-                                                        : 'bg-[#F6FAF7] dark:bg-[#14271F] border-[#DCE8E1] dark:border-[#1B332A] text-[#4B6358] dark:text-[#93AFA2] hover:border-[#047857]/40 dark:hover:border-[#34D399]/40'
-                                                }`}
+                                                className={`p-3 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${enabled
+                                                    ? 'border-[#047857]/50 bg-[#DDF5E8] text-[#0B1F17] dark:bg-[#11382B] dark:text-[#ECF7F1] dark:border-[#34D399]/45'
+                                                    : 'bg-[#F6FAF7] dark:bg-[#14271F] border-[#DCE8E1] dark:border-[#1B332A] text-[#4B6358] dark:text-[#93AFA2] hover:border-[#047857]/40 dark:hover:border-[#34D399]/40'
+                                                    }`}
                                             >
                                                 <div className="min-w-0">
                                                     <p className="text-xs font-bold truncate">{item.title}</p>

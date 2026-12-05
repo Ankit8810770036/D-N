@@ -19,6 +19,16 @@ class PushSubscriptionController extends Controller
 
     public function updatePreferences(Request $request)
     {
+        if (is_array($request->input('schedule'))) {
+            $rawSchedule = $request->input('schedule');
+            foreach (['breakfast_time', 'lunch_time', 'dinner_time', 'workout_time'] as $field) {
+                if (!empty($rawSchedule[$field]) && is_string($rawSchedule[$field])) {
+                    $rawSchedule[$field] = substr(trim($rawSchedule[$field]), 0, 5);
+                }
+            }
+            $request->merge(['schedule' => $rawSchedule]);
+        }
+
         $validated = $request->validate([
             'meal' => 'required|boolean',
             'hydration' => 'required|boolean',
