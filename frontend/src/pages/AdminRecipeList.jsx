@@ -1,18 +1,36 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
-import { BookOpen, Plus, Trash2, Edit3, ArrowLeft, Crown, Flame, Search } from 'lucide-react';
+import { BookOpen, Plus, Trash2, Edit3, ArrowLeft, Crown, Flame, Search, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import AdminRecipeModal from '../components/AdminRecipeModal';
 import useDebounce from '../hooks/useDebounce';
 import { syncQueryKeys } from '../utils/realtimeSync';
 
+const FALLBACK_RECIPE_IMAGE = 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&q=80&w=600';
+
+const CDN_RECIPES = 'https://res.cloudinary.com/dtmny71xd/image/upload/f_auto,q_auto/diet-planner/recipes';
+
+function resolveRecipeImage(recipe) {
+    if (recipe?.image_url) return recipe.image_url;
+    const name = (recipe?.name || '').toLowerCase();
+    if (name.includes('dal tadka')) return `${CDN_RECIPES}/dal_tadka.jpg`;
+    if (name.includes('chilla')) return `${CDN_RECIPES}/moong_chilla.jpg`;
+    if (name.includes('palak paneer')) return `${CDN_RECIPES}/palak_paneer.jpg`;
+    if (name.includes('soya')) return `${CDN_RECIPES}/soya_pulao.jpg`;
+    if (name.includes('egg bhurji')) return `${CDN_RECIPES}/egg_bhurji.jpg`;
+    if (name.includes('khichdi')) return `${CDN_RECIPES}/khichdi.jpg`;
+    if (name.includes('chaat')) return `${CDN_RECIPES}/chana_chaat.jpg`;
+    return FALLBACK_RECIPE_IMAGE;
+}
+
 const AdminRecipeList = () => {
     const queryClient = useQueryClient();
-    const [isModalOpen, setIsModalOpen] = React.useState(false);
-    const [editingRecipe, setEditingRecipe] = React.useState(null);
-    const [searchTerm, setSearchTerm] = React.useState('');
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [editingRecipe, setEditingRecipe] = useState(null);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [tierFilter, setTierFilter] = useState('all'); // 'all' | 'standard' | 'premium'
     const debouncedSearch = useDebounce(searchTerm, 250);
 
     const { data: recipes, isLoading } = useQuery({
@@ -72,9 +90,20 @@ const AdminRecipeList = () => {
     const handleEdit = (recipe) => { setEditingRecipe(recipe); setIsModalOpen(true); };
     const handleCloseModal = () => { setIsModalOpen(false); setEditingRecipe(null); };
 
-    const filteredRecipes = recipes?.filter(r =>
-        r.name.toLowerCase().includes(debouncedSearch.toLowerCase())
-    );
+    const allRecipes = Array.isArray(recipes) ? recipes : [];
+    const standardCount = useMemo(() => allRecipes.filter(r => !r.is_premium).length, [allRecipes]);
+    const premiumCount = useMemo(() => allRecipes.filter(r => r.is_premium).length, [allRecipes]);
+
+    const filteredRecipes = useMemo(() => {
+        return allRecipes.filter((r) => {
+            const matchesSearch = (r.name || '').toLowerCase().includes(debouncedSearch.toLowerCase());
+            const matchesTier =
+                tierFilter === 'all' ||
+                (tierFilter === 'standard' && !r.is_premium) ||
+                (tierFilter === 'premium' && Boolean(r.is_premium));
+            return matchesSearch && matchesTier;
+        });
+    }, [allRecipes, debouncedSearch, tierFilter]);
 
     if (isLoading) {
         return (
@@ -94,31 +123,76 @@ const AdminRecipeList = () => {
         <div className="space-y-6 pb-20 animate-fade-in">
 
             {/* Page Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                     <Link to="/admin" className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-xl transition-colors">
                         <ArrowLeft className="w-5 h-5 text-gray-500 dark:text-gray-400" />
                     </Link>
                     <div className="page-header mb-0">
-                        <h1 className="page-title text-3xl">Cookbook Management</h1>
+                        <h1 className="page-title text-2xl sm:text-3xl">Cookbook Management</h1>
                         <p className="page-subtitle text-sm mt-0">Curate premium and standard recipes</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
-                    <div className="relative">
+                <div className="flex items-center gap-3 flex-wrap">
+                    <div className="relative flex-1 sm:flex-initial">
                         <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                             type="text"
                             placeholder="Search recipes..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="input-field pl-10 py-2.5 text-sm w-full md:w-56"
+                            className="input-field pl-10 py-2.5 text-sm w-full sm:w-56"
                         />
                     </div>
                     <button onClick={handleCreate} className="btn-primary py-2.5 px-5 text-sm">
                         <Plus className="w-4 h-4" /> Create Recipe
                     </button>
                 </div>
+            </div>
+
+            {/* Tier Filter Pills + Count */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                        type="button"
+                        onClick={() => setTierFilter('all')}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all ${
+                            tierFilter === 'all'
+                                ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40'
+                                : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10'
+                        }`}
+                    >
+                        {tierFilter === 'all' && <Check className="w-3.5 h-3.5" />}
+                        <span>All recipes · {allRecipes.length}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setTierFilter('standard')}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all ${
+                            tierFilter === 'standard'
+                                ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40'
+                                : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10'
+                        }`}
+                    >
+                        {tierFilter === 'standard' && <Check className="w-3.5 h-3.5" />}
+                        <span>Standard · {standardCount}</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setTierFilter('premium')}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all ${
+                            tierFilter === 'premium'
+                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                : 'bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10'
+                        }`}
+                    >
+                        {tierFilter === 'premium' && <Check className="w-3.5 h-3.5" />}
+                        <span>Premium · {premiumCount}</span>
+                    </button>
+                </div>
+                <span className="text-xs font-medium text-slate-400">
+                    Showing {filteredRecipes.length} of {allRecipes.length} recipes
+                </span>
             </div>
 
             {/* Recipe Grid */}
@@ -145,19 +219,19 @@ const AdminRecipeList = () => {
                         <div key={recipe.id} className="card card-hover p-0 overflow-hidden group">
                             {/* Recipe Image */}
                             <div className="h-44 bg-gray-100 dark:bg-white/5 relative overflow-hidden rounded-t-[2rem]">
-                                {recipe.image_url ? (
-                                    <img
-                                        src={recipe.image_url}
-                                        alt={recipe.name}
-                                        loading="lazy"
-                                        decoding="async"
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                    />
-                                ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-gray-300 dark:text-white/20">
-                                        <BookOpen className="w-10 h-10" />
-                                    </div>
-                                )}
+                                <img
+                                    src={resolveRecipeImage(recipe)}
+                                    alt={recipe.name}
+                                    loading="lazy"
+                                    decoding="async"
+                                    onError={(e) => {
+                                        if (e.currentTarget.src !== FALLBACK_RECIPE_IMAGE) {
+                                            e.currentTarget.src = FALLBACK_RECIPE_IMAGE;
+                                        }
+                                    }}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
                                 {recipe.is_premium && (
                                     <div className="absolute top-3 right-3 bg-amber-500 text-white p-1.5 rounded-xl shadow-lg shadow-amber-500/30">
                                         <Crown className="w-4 h-4" />

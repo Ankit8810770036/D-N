@@ -1,18 +1,36 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { MessageSquare, ArrowLeft, Star, Trash2, CheckCircle, Clock, Eye, AlertCircle, Smartphone, Filter, User, RefreshCw } from 'lucide-react'
+import {
+    MessageSquare, ArrowLeft, Star, Trash2, CheckCircle2, Clock, Eye,
+    AlertCircle, Smartphone, Filter, User, RefreshCw, Bug, Lightbulb,
+    Utensils, MessageCircle, Zap
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import api from '../services/api'
 import { getErrorMessage } from '../utils/errors'
 import toast from 'react-hot-toast'
+import CustomSelect from '../components/CustomSelect'
 
 const CATEGORY_MAP = {
-    bug: { label: 'Bug Report', icon: '🐞', badge: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900' },
-    feature: { label: 'Feature Request', icon: '💡', badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900' },
-    accuracy: { label: 'Meal Accuracy', icon: '🥗', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900' },
-    ui: { label: 'Mobile / UI Issue', icon: '📱', badge: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900' },
-    general: { label: 'General', icon: '💬', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30' },
+    bug: { label: 'Bug Report', Icon: Bug, badge: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900' },
+    feature: { label: 'Feature Request', Icon: Lightbulb, badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900' },
+    accuracy: { label: 'Meal Accuracy', Icon: Utensils, badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900' },
+    ui: { label: 'Mobile / UI Issue', Icon: Smartphone, badge: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900' },
+    general: { label: 'General', Icon: MessageCircle, badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30' },
 }
+
+const STATUS_FILTER_OPTIONS = [
+    { value: 'all', label: 'All Statuses', icon: <Zap className="w-3.5 h-3.5 text-emerald-400" /> },
+    { value: 'pending', label: 'Pending', icon: <Clock className="w-3.5 h-3.5 text-amber-400" /> },
+    { value: 'reviewed', label: 'Reviewed', icon: <Eye className="w-3.5 h-3.5 text-sky-400" /> },
+    { value: 'resolved', label: 'Resolved', icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> },
+]
+
+const ITEM_STATUS_OPTIONS = [
+    { value: 'pending', label: 'Pending', icon: <Clock className="w-3.5 h-3.5 text-amber-400" /> },
+    { value: 'reviewed', label: 'Reviewed', icon: <Eye className="w-3.5 h-3.5 text-sky-400" /> },
+    { value: 'resolved', label: 'Resolved', icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> },
+]
 
 export default function AdminFeedbackList() {
     const [selectedCategory, setSelectedCategory] = useState('all')
@@ -95,51 +113,54 @@ export default function AdminFeedbackList() {
             </div>
 
             {/* Filters */}
-            <div className="card p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 {/* Category Filter */}
-                <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1 shrink-0">
                         <Filter className="w-3.5 h-3.5" /> Category:
                     </span>
-                    <button
-                        onClick={() => { setSelectedCategory('all'); setPage(1) }}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                            selectedCategory === 'all'
-                                ? 'bg-emerald-600 text-white shadow-sm'
-                                : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-                        }`}
-                    >
-                        All
-                    </button>
-                    {Object.entries(CATEGORY_MAP).map(([key, item]) => (
+                    <div className="flex items-center gap-2 flex-wrap">
                         <button
-                            key={key}
-                            onClick={() => { setSelectedCategory(key); setPage(1) }}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-                                selectedCategory === key
+                            onClick={() => { setSelectedCategory('all'); setPage(1) }}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                                selectedCategory === 'all'
                                     ? 'bg-emerald-600 text-white shadow-sm'
-                                    : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                                    : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
                             }`}
                         >
-                            <span>{item.icon}</span>
-                            <span>{item.label}</span>
+                            All
                         </button>
-                    ))}
+                        {Object.entries(CATEGORY_MAP).map(([key, item]) => {
+                            const CatIcon = item.Icon
+                            return (
+                                <button
+                                    key={key}
+                                    onClick={() => { setSelectedCategory(key); setPage(1) }}
+                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                                        selectedCategory === key
+                                            ? 'bg-emerald-600 text-white shadow-sm'
+                                            : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10'
+                                    }`}
+                                >
+                                    <CatIcon className="w-3.5 h-3.5" />
+                                    <span>{item.label}</span>
+                                </button>
+                            )
+                        })}
+                    </div>
                 </div>
 
                 {/* Status Filter */}
-                <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Status:</span>
-                    <select
-                        value={selectedStatus}
-                        onChange={(e) => { setSelectedStatus(e.target.value); setPage(1) }}
-                        className="select-sm"
-                    >
-                        <option value="all">⚡ All Statuses</option>
-                        <option value="pending">⏳ Pending</option>
-                        <option value="reviewed">👀 Reviewed</option>
-                        <option value="resolved">✅ Resolved</option>
-                    </select>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0">Status:</span>
+                    <div className="w-full sm:w-44">
+                        <CustomSelect
+                            size="sm"
+                            value={selectedStatus}
+                            onChange={(val) => { setSelectedStatus(val); setPage(1) }}
+                            options={STATUS_FILTER_OPTIONS}
+                        />
+                    </div>
                 </div>
             </div>
 
@@ -181,10 +202,15 @@ export default function AdminFeedbackList() {
                                     <div className="flex-1 space-y-2">
                                         <div className="flex items-center gap-2 flex-wrap">
                                             {/* Category Badge */}
-                                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border ${cat.badge}`}>
-                                                <span>{cat.icon}</span>
-                                                <span>{cat.label}</span>
-                                            </span>
+                                            {(() => {
+                                                const BadgeIcon = cat.Icon
+                                                return (
+                                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border ${cat.badge}`}>
+                                                        <BadgeIcon className="w-3.5 h-3.5" />
+                                                        <span>{cat.label}</span>
+                                                    </span>
+                                                )
+                                            })()}
 
                                             {/* Rating Stars */}
                                             <div className="flex items-center gap-0.5 px-2 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/60">
@@ -220,13 +246,13 @@ export default function AdminFeedbackList() {
                                         </p>
 
                                         {/* Submitter User Info */}
-                                        <div className="flex items-center gap-3 pt-2 text-xs text-slate-500 dark:text-slate-400">
+                                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pt-2 text-xs text-slate-500 dark:text-slate-400">
                                             <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-                                                <User className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                <User className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                                 <span>{item.user?.name || 'Anonymous User'}</span>
                                             </div>
-                                            <span>•</span>
-                                            <span>{item.user?.email || 'No email'}</span>
+                                            <span className="hidden sm:inline">•</span>
+                                            <span className="break-all">{item.user?.email || 'No email'}</span>
                                         </div>
 
                                         {/* Device Info Accordion */}
@@ -250,23 +276,16 @@ export default function AdminFeedbackList() {
                                     </div>
 
                                     {/* Action Buttons / Status Change */}
-                                    <div className="flex sm:flex-col items-center sm:items-end gap-2 shrink-0 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100 dark:border-white/10">
-                                        <select
-                                            value={item.status}
-                                            onChange={(e) => statusMutation.mutate({ id: item.id, status: e.target.value })}
-                                            disabled={statusMutation.isPending}
-                                            className={`select-sm border text-xs font-bold transition-all ${
-                                                item.status === 'resolved'
-                                                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
-                                                    : item.status === 'reviewed'
-                                                    ? 'bg-sky-50 border-sky-300 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300'
-                                                    : 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                                            }`}
-                                        >
-                                            <option value="pending">⏳ Pending</option>
-                                            <option value="reviewed">👀 Reviewed</option>
-                                            <option value="resolved">✅ Resolved</option>
-                                        </select>
+                                    <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 shrink-0 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100 dark:border-white/10">
+                                        <div className="w-40 sm:w-36">
+                                            <CustomSelect
+                                                size="sm"
+                                                value={item.status}
+                                                disabled={statusMutation.isPending}
+                                                onChange={(val) => statusMutation.mutate({ id: item.id, status: val })}
+                                                options={ITEM_STATUS_OPTIONS}
+                                            />
+                                        </div>
 
                                         <button
                                             onClick={() => handleDelete(item.id)}

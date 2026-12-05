@@ -61,5 +61,5 @@ Artisan::command('meals:prune-old {--days=30 : Number of days of meal plans to k
 })->purpose('Delete historical meal plans older than 30 days to free database storage');
 
 Schedule::command('meals:prune-old')->dailyAt('01:00');
-Schedule::command('reminders:send')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('reminders:send')->everyMinute()->withoutOverlapping();
 
