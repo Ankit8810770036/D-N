@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Jobs\SendPushNotificationJob;
 use App\Models\MealPlan;
 use App\Models\ProgressLog;
 use App\Models\User;
@@ -26,103 +27,114 @@ class SendReminderNotifications extends Command
         $hhmm = $now->format('H:i');
         $nowMinutes = ($now->hour * 60) + $now->minute;
 
-        $users = User::with('profile')
+        $totalQueued = 0;
+
+        User::with('profile')
             ->whereHas('pushSubscriptions')
             ->whereHas('profile', function ($q) {
                 $q->whereNotNull('reminder_preferences');
             })
-            ->get();
+            ->chunkById(100, function ($users) use ($now, $today, $hhmm, $nowMinutes, &$totalQueued) {
+                $userIds = $users->pluck('id')->all();
 
-        $totalSent = 0;
+                $todayLogs = ProgressLog::whereIn('user_id', $userIds)
+                    ->whereDate('date', $today)
+                    ->get()
+                    ->keyBy('user_id');
 
-        foreach ($users as $user) {
-            $profile = $user->profile;
-            $prefs = $profile->reminder_preferences ?? [];
-            $schedule = $prefs['schedule'] ?? [];
-            $state = $profile->reminder_state ?? [];
-            $stateChanged = false;
+                $todayPlans = MealPlan::whereIn('user_id', $userIds)
+                    ->whereDate('date', $today)
+                    ->with(['mealItems' => function ($q) {
+                        $q->where('is_consumed', true)->select('id', 'meal_plan_id', 'meal_type', 'is_consumed');
+                    }])
+                    ->get()
+                    ->keyBy('user_id');
 
-            $todayLog = ProgressLog::where('user_id', $user->id)
-                ->whereDate('date', $today)
-                ->first();
+                foreach ($users as $user) {
+                    $profile = $user->profile;
+                    $prefs = $profile->reminder_preferences ?? [];
+                    $schedule = $prefs['schedule'] ?? [];
+                    $state = $profile->reminder_state ?? [];
+                    $stateChanged = false;
 
-            // 1. Meal Reminders (45-min window from user's configured time)
-            if (!empty($prefs['meal'])) {
-                $slot = $this->resolveMealSlot($nowMinutes, $schedule);
-                $slotKey = $slot ? "{$today}_{$slot}" : null;
+                    $todayLog = $todayLogs->get($user->id);
 
-                if ($slot && ($state['last_meal_slot'] ?? null) !== $slotKey) {
-                    $alreadyConsumed = MealPlan::where('user_id', $user->id)
-                        ->whereDate('date', $today)
-                        ->whereHas('mealItems', function ($q) use ($slot) {
-                            $q->where('meal_type', $slot)->where('is_consumed', true);
-                        })
-                        ->exists();
+                    // 1. Meal Reminders (45-min window from user's configured time)
+                    if (!empty($prefs['meal'])) {
+                        $slot = $this->resolveMealSlot($nowMinutes, $schedule);
+                        $slotKey = $slot ? "{$today}_{$slot}" : null;
 
-                    if (!$alreadyConsumed) {
-                        $label = ucfirst($slot);
-                        $res = $webPush->sendToUser($user, [
-                            'title' => "{$label} Reminder",
-                            'body' => "Time for your {$slot} window! Check your meal plan and log your meal.",
-                            'url' => '/planner',
-                            'tag' => "metrivita-meal-{$slot}",
-                        ]);
-                        $totalSent += $res['sent'];
+                        if ($slot && ($state['last_meal_slot'] ?? null) !== $slotKey) {
+                            $plan = $todayPlans->get($user->id);
+                            $alreadyConsumed = $plan
+                                ? $plan->mealItems->contains('meal_type', $slot)
+                                : false;
+
+                            if (!$alreadyConsumed) {
+                                $label = ucfirst($slot);
+                                SendPushNotificationJob::dispatch($user->id, [
+                                    'title' => "{$label} Reminder",
+                                    'body' => "Time for your {$slot} window! Check your meal plan and log your meal.",
+                                    'url' => '/planner',
+                                    'tag' => "metrivita-meal-{$slot}",
+                                ]);
+                                $totalQueued++;
+                            }
+
+                            $state['last_meal_slot'] = $slotKey;
+                            $stateChanged = true;
+                        }
                     }
 
-                    $state['last_meal_slot'] = $slotKey;
-                    $stateChanged = true;
-                }
-            }
+                    // 2. Hydration Nudges: user's interval (default 120 mins) between 09:00 and 21:00 if water < 2.5L
+                    if (!empty($prefs['hydration']) && $hhmm >= '09:00' && $hhmm <= '21:00') {
+                        $intervalMins = max(60, (int) ($schedule['hydration_interval_mins'] ?? 120));
+                        $lastHydrationAt = !empty($state['last_hydration_at'])
+                            ? Carbon::parse($state['last_hydration_at'], 'Asia/Kolkata')
+                            : null;
 
-            // 2. Hydration Nudges: user's interval (default 120 mins) between 09:00 and 21:00 if water < 2.5L
-            if (!empty($prefs['hydration']) && $hhmm >= '09:00' && $hhmm <= '21:00') {
-                $intervalMins = max(60, (int) ($schedule['hydration_interval_mins'] ?? 120));
-                $lastHydrationAt = !empty($state['last_hydration_at'])
-                    ? Carbon::parse($state['last_hydration_at'], 'Asia/Kolkata')
-                    : null;
+                        $enoughTimePassed = !$lastHydrationAt || $lastHydrationAt->diffInMinutes($now) >= $intervalMins;
+                        $waterToday = (float) ($todayLog->water_intake_liters ?? 0);
 
-                $enoughTimePassed = !$lastHydrationAt || $lastHydrationAt->diffInMinutes($now) >= $intervalMins;
-                $waterToday = (float) ($todayLog->water_intake_liters ?? 0);
-
-                if ($enoughTimePassed && $waterToday < 2.5) {
-                    $res = $webPush->sendToUser($user, [
-                        'title' => 'Hydration Nudge',
-                        'body' => sprintf('You have logged %.1fL today. Drink a glass of water to stay on track!', $waterToday),
-                        'url' => '/progress',
-                        'tag' => 'metrivita-hydration',
-                    ]);
-                    $totalSent += $res['sent'];
-                    $state['last_hydration_at'] = $now->toIso8601String();
-                    $stateChanged = true;
-                }
-            }
-
-            // 3. Workout Reminders: 60-min window from user's configured time (default 18:00)
-            $workoutTarget = $this->toMinutes($schedule['workout_time'] ?? '18:00', 18 * 60);
-            if (!empty($prefs['workout']) && $this->isWithinWindow($nowMinutes, $workoutTarget, 60)) {
-                if (($state['last_workout_date'] ?? null) !== $today) {
-                    $workoutDone = (bool) ($todayLog->workout_done ?? false);
-                    if (!$workoutDone) {
-                        $res = $webPush->sendToUser($user, [
-                            'title' => 'Workout Check-In',
-                            'body' => 'Ready for your daily movement? Complete a quick routine and earn +15 HealthCoins!',
-                            'url' => '/workouts',
-                            'tag' => 'metrivita-workout',
-                        ]);
-                        $totalSent += $res['sent'];
+                        if ($enoughTimePassed && $waterToday < 2.5) {
+                            SendPushNotificationJob::dispatch($user->id, [
+                                'title' => 'Hydration Nudge',
+                                'body' => sprintf('You have logged %.1fL today. Drink a glass of water to stay on track!', $waterToday),
+                                'url' => '/progress',
+                                'tag' => 'metrivita-hydration',
+                            ]);
+                            $totalQueued++;
+                            $state['last_hydration_at'] = $now->toIso8601String();
+                            $stateChanged = true;
+                        }
                     }
-                    $state['last_workout_date'] = $today;
-                    $stateChanged = true;
+
+                    // 3. Workout Reminders: 60-min window from user's configured time (default 18:00)
+                    $workoutTarget = $this->toMinutes($schedule['workout_time'] ?? '18:00', 18 * 60);
+                    if (!empty($prefs['workout']) && $this->isWithinWindow($nowMinutes, $workoutTarget, 60)) {
+                        if (($state['last_workout_date'] ?? null) !== $today) {
+                            $workoutDone = (bool) ($todayLog->workout_done ?? false);
+                            if (!$workoutDone) {
+                                SendPushNotificationJob::dispatch($user->id, [
+                                    'title' => 'Workout Check-In',
+                                    'body' => 'Ready for your daily movement? Complete a quick routine and earn +15 HealthCoins!',
+                                    'url' => '/workouts',
+                                    'tag' => 'metrivita-workout',
+                                ]);
+                                $totalQueued++;
+                            }
+                            $state['last_workout_date'] = $today;
+                            $stateChanged = true;
+                        }
+                    }
+
+                    if ($stateChanged) {
+                        $profile->update(['reminder_state' => $state]);
+                    }
                 }
-            }
+            });
 
-            if ($stateChanged) {
-                $profile->update(['reminder_state' => $state]);
-            }
-        }
-
-        $this->info("Reminders processed. Sent {$totalSent} notification(s).");
+        $this->info("Reminders processed. Queued {$totalQueued} notification(s).");
         return self::SUCCESS;
     }
 

@@ -58,22 +58,28 @@ class HealthCalculatorService
     }
 
     /**
-     * Calculate calorie target based on goal and safe metabolic floors.
-     * Lose:     TDEE - 500  (0.5 kg/week deficit)
-     * Gain:     TDEE + 300  (moderate surplus)
+     * Calculate calorie target based on goal, weekly pace, and safe metabolic floors.
+     * Lose:     TDEE - pace delta (275 / 500 / 700)
+     * Gain:     TDEE + pace delta (250 / 400 / 550)
      * Maintain: TDEE
-     * Safe floor: min 1200 kcal (female/other), min 1500 kcal (male)
+     * Safe floor: min 1200 kcal (female), min 1500 kcal (male/other)
      */
-    public function calculateCaloriesTarget(float $tdee, string $goal, ?string $gender = 'male'): float
+    public function calculateCaloriesTarget(float $tdee, string $goal, ?string $gender = 'male', ?string $weeklyPace = '0.5'): float
     {
-        $rawTarget = match ($goal) {
-            'lose'     => $tdee - 500,
-            'gain'     => $tdee + 300,
-            default    => $tdee,
-        };
-
+        $pace = $weeklyPace ?: '0.5';
         $minFloor = ($gender === 'female') ? 1200.0 : 1500.0;
-        return round(max($rawTarget, $minFloor), 2);
+
+        if ($goal === 'lose') {
+            $delta = $pace === '0.25' ? 275 : ($pace === '0.75' ? 700 : 500);
+            return (float) round(max($tdee - $delta, $minFloor));
+        }
+
+        if ($goal === 'gain') {
+            $delta = $pace === '0.25' ? 250 : ($pace === '0.75' ? 550 : 400);
+            return (float) round($tdee + $delta);
+        }
+
+        return (float) round(max($tdee, $minFloor));
     }
 
     /**

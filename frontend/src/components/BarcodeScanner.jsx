@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { getErrorMessage } from '../utils/errors';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { syncMealPlanChange } from '../utils/realtimeSync';
 
 const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
     useBodyScrollLock(isOpen);
@@ -87,14 +88,8 @@ const BarcodeScanner = ({ isOpen, onClose, onDetected }) => {
                 adjust_meal_plan: true
             });
 
-            // Invalidate React Query caches
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] });
-            queryClient.invalidateQueries({ queryKey: ['progress'] });
-            queryClient.invalidateQueries({ queryKey: ['profile'] });
-            queryClient.invalidateQueries({ queryKey: ['summary'] });
-            queryClient.invalidateQueries({ queryKey: ['userTokens'] });
-            queryClient.invalidateQueries({ queryKey: ['tokens'] });
-            queryClient.invalidateQueries({ queryKey: ['groceryList'] });
+            // Invalidate React Query caches & broadcast across tabs
+            syncMealPlanChange(queryClient);
 
             toast.success(`Logged ${scannedProduct.name} (+${scannedProduct.calories} kcal) & updated your plan!`, {
                 icon: '🍽️',

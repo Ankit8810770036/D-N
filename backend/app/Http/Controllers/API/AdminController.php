@@ -68,7 +68,6 @@ class AdminController extends Controller
         }
 
         $user->update($validated);
-        \Illuminate\Support\Facades\Cache::flush();
         return response()->json($user->fresh());
     }
 
@@ -81,27 +80,28 @@ class AdminController extends Controller
 
     public function exportUsers()
     {
-        $users = User::with('profile')->get();
         $csvHeader = ['ID', 'Name', 'Email', 'Role', 'Plan', 'Age', 'Weight', 'Height', 'Goal', 'Joined At'];
-        
-        $callback = function() use ($users, $csvHeader) {
+
+        $callback = function() use ($csvHeader) {
             $file = fopen('php://output', 'w');
             fputcsv($file, $csvHeader);
 
-            foreach ($users as $user) {
-                fputcsv($file, [
-                    $user->id,
-                    $user->name,
-                    $user->email,
-                    $user->role,
-                    $user->plan_type,
-                    $user->profile->age ?? 'N/A',
-                    $user->profile->weight_kg ?? 'N/A',
-                    $user->profile->height_cm ?? 'N/A',
-                    $user->profile->goal ?? 'N/A',
-                    $user->created_at->format('Y-m-d'),
-                ]);
-            }
+            User::with('profile')->chunkById(500, function ($users) use ($file) {
+                foreach ($users as $user) {
+                    fputcsv($file, [
+                        $user->id,
+                        $user->name,
+                        $user->email,
+                        $user->role,
+                        $user->plan_type,
+                        $user->profile->age ?? 'N/A',
+                        $user->profile->weight_kg ?? 'N/A',
+                        $user->profile->height_cm ?? 'N/A',
+                        $user->profile->goal ?? 'N/A',
+                        $user->created_at->format('Y-m-d'),
+                    ]);
+                }
+            });
             fclose($file);
         };
 

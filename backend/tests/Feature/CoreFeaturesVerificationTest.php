@@ -237,7 +237,7 @@ class CoreFeaturesVerificationTest extends TestCase
 
     public function test_reminder_preferences_and_push_subscription_lifecycle(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['plan_type' => 'basic']);
 
         $prefRes = $this->actingAs($user, 'sanctum')->putJson('/api/reminders/preferences', [
             'meal' => true,
@@ -277,5 +277,25 @@ class CoreFeaturesVerificationTest extends TestCase
         $this->assertDatabaseMissing('push_subscriptions', [
             'user_id' => $user->id,
         ]);
+    }
+
+    public function test_chatbot_endpoint_responds_with_reply_and_detected_food(): void
+    {
+        $user = User::factory()->create();
+
+        $mock = \Mockery::mock(\App\Services\NvidiaNimService::class);
+        $mock->shouldReceive('generateContent')
+            ->once()
+            ->andReturn("Great choice! 2 rotis with dal is balanced.\n[FOOD_METRICS: name=2 Roti and Dal, calories=320, protein=11, carbs=52, fat=6, portion=2 rotis + 1 bowl]");
+        $this->app->instance(\App\Services\NvidiaNimService::class, $mock);
+
+        $res = $this->actingAs($user, 'sanctum')->postJson('/api/chat', [
+            'message' => 'I ate 2 roti and dal',
+        ]);
+
+        $res->assertOk()
+            ->assertJsonPath('detected_food.name', '2 Roti and Dal')
+            ->assertJsonPath('detected_food.calories', 320)
+            ->assertJsonPath('remaining_chats', 4);
     }
 }

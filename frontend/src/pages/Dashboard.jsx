@@ -222,9 +222,17 @@ export default function Dashboard() {
         return { label: 'Obese', pillClass: 'bg-rose-50 text-[#DC2626] border-[#DC2626]/25 dark:bg-[#2c1215] dark:text-[#F87171] dark:border-[#F87171]/30' }
     }
 
+    const getBMIMarkerPct = (bmi) => {
+        if (!bmi || Number.isNaN(bmi)) return 0
+        if (bmi < 18.5) return Math.min(24.5, Math.max(4, ((bmi - 12) / 6.5) * 21 + 4))
+        if (bmi < 25) return 25 + ((bmi - 18.5) / 6.5) * 25
+        if (bmi < 30) return 50 + ((bmi - 25) / 5) * 25
+        return Math.min(96, 75 + ((bmi - 30) / 10) * 21)
+    }
+
     const bmiValue = profile?.bmi ? Number(profile.bmi) : null
     const bmiInfo = getBMIClass(bmiValue)
-    const bmiMarkerPct = bmiValue ? Math.min(96, Math.max(4, ((bmiValue - 15) / 20) * 100)) : 0
+    const bmiMarkerPct = getBMIMarkerPct(bmiValue)
 
     const targetCal = profile?.calories_target ? Math.round(profile.calories_target) : 0
     const consumedCal = Math.round(metrics?.calories_consumed || 0)

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../services/api'
 import toast from 'react-hot-toast'
+import { syncMealPlanChange } from '../utils/realtimeSync'
 import { Clock, UtensilsCrossed, ChevronRight, ArrowRight, Zap, Flame, Sparkles, Check, CheckCircle2, Sunrise, Sun, Coffee, Moon } from 'lucide-react'
 
 const MEAL_SCHEDULE = {
@@ -141,11 +142,7 @@ export default function TodayMealSection({ plan, localToday, profile }) {
             toast.error(err.response?.data?.message || 'Failed to update meal status.', { id: 'meal-toggle-toast' })
         },
         onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] })
-            queryClient.invalidateQueries({ queryKey: ['summary'] })
-            queryClient.invalidateQueries({ queryKey: ['profile'] })
-            queryClient.invalidateQueries({ queryKey: ['tokens'] })
-            queryClient.invalidateQueries({ queryKey: ['userTokens'] })
+            syncMealPlanChange(queryClient)
         },
     })
 
@@ -157,9 +154,7 @@ export default function TodayMealSection({ plan, localToday, profile }) {
         },
         onSuccess: () => {
             toast.success("Today's AI meal plan generated successfully! 🥗")
-            queryClient.invalidateQueries({ queryKey: ['mealPlan', localToday] })
-            queryClient.invalidateQueries({ queryKey: ['groceryList'] })
-            queryClient.invalidateQueries({ queryKey: ['summary'] })
+            syncMealPlanChange(queryClient)
         },
         onError: (err) => {
             toast.error(err.response?.data?.message || 'Failed to generate meal plan. Please check your health profile.')
@@ -256,7 +251,7 @@ export default function TodayMealSection({ plan, localToday, profile }) {
             </div>
 
             {/* Meal Slot Switcher Tabs */}
-            <div className="grid grid-cols-4 gap-1 p-1 bg-[#EEF5F1] dark:bg-[#09130F] border border-[#DCE8E1] dark:border-[#1B332A] rounded-xl">
+            <div className="grid grid-cols-4 gap-1 p-1 bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] rounded-xl">
                 {Object.entries(MEAL_SCHEDULE).map(([key, config]) => {
                     const isSelected = key === currentViewKey
                     return (

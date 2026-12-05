@@ -21,9 +21,11 @@ class ChatbotController extends Controller
         $remainingChats = null;
 
         // Admins have unlimited access; all other users have their tier limits enforced
+        $date = now('Asia/Kolkata')->format('Y-m-d');
+        $cacheKey = "user_ai_chats_{$user->id}_{$date}";
+        $chatCount = 0;
+
         if (!$isAdmin) {
-            $date = now()->format('Y-m-d');
-            $cacheKey = "user_ai_chats_{$user->id}_{$date}";
             $chatCount = (int) Cache::get($cacheKey, 0);
 
             if ($chatCount >= $limit) {
@@ -39,10 +41,6 @@ class ChatbotController extends Controller
                     'daily_limit'     => $limit,
                 ], 403);
             }
-            
-            $newCount = $chatCount + 1;
-            Cache::put($cacheKey, $newCount, now()->addDay());
-            $remainingChats = max(0, $limit - $newCount);
         }
 
         $request->validate([
@@ -98,7 +96,7 @@ class ChatbotController extends Controller
             "7. DYNAMIC SUGGESTIONS: At the very end, include exactly 2 short dynamic follow-up suggestions formatted as:\n\nSuggestions:\n• [Short follow-up question 1]\n• [Short follow-up question 2]";
 
         $hasImage = $request->filled('image') && $request->filled('mime_type');
-        $msgLower = strtolower($message);
+        $msgLower = strtolower((string) $userMessage);
         $isMealLogIntent = !$hasImage && (bool) preg_match('/\b(ate|had|eaten|eat|drank|drink|breakfast|lunch|dinner|snack|log|khaya|khai|khayi|piya|pi|liya|nashta|subah|raat|dopahar)\b/i', $msgLower);
 
         if ($hasImage) {
@@ -149,6 +147,12 @@ class ChatbotController extends Controller
                     'fat'      => round($cal * 0.25 / 9, 1),
                     'portion'  => '1 serving',
                 ];
+            }
+
+            if (!$isAdmin) {
+                $newCount = $chatCount + 1;
+                Cache::put($cacheKey, $newCount, now()->addDay());
+                $remainingChats = max(0, $limit - $newCount);
             }
 
             return response()->json([

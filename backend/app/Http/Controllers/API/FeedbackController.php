@@ -73,7 +73,7 @@ class FeedbackController extends Controller
             $query->where('rating', (int)$request->rating);
         }
 
-        $feedbacks = $query->get();
+        $feedbacks = $query->paginate(25);
 
         return response()->json($feedbacks);
     }

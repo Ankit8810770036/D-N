@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import AdminRecipeModal from '../components/AdminRecipeModal';
 import useDebounce from '../hooks/useDebounce';
+import { syncQueryKeys } from '../utils/realtimeSync';
 
 const AdminRecipeList = () => {
     const queryClient = useQueryClient();
@@ -43,7 +44,7 @@ const AdminRecipeList = () => {
                 }
                 return [savedRecipe, ...oldData];
             });
-            queryClient.invalidateQueries({ queryKey: ['recipes'] });
+            syncQueryKeys(queryClient, ['adminRecipes', 'recipes']);
 
             toast.success(wasEditing ? 'Recipe updated' : 'Recipe created');
             handleCloseModal();
@@ -62,7 +63,7 @@ const AdminRecipeList = () => {
                 if (!Array.isArray(oldData)) return oldData;
                 return oldData.filter(r => r.id !== recipeId);
             });
-            queryClient.invalidateQueries({ queryKey: ['recipes'] });
+            syncQueryKeys(queryClient, ['adminRecipes', 'recipes']);
             toast.success('Recipe deleted');
         }
     });

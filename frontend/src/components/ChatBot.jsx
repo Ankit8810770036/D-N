@@ -1,9 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import api from '../services/api'
 import { getErrorMessage } from '../utils/errors'
-import { Sparkles, ArrowRight, CheckCircle2, XCircle, Utensils, Flame, Scale, Check, X, RefreshCw, Camera, Image as ImageIcon, RotateCw, AlertTriangle, Mic, MicOff } from 'lucide-react'
+import { Sparkles, ArrowRight, CheckCircle2, XCircle, Utensils, Flame, Scale, Check, X, RefreshCw, Camera, Image as ImageIcon, RotateCw, AlertTriangle, Mic, MicOff, Maximize2, Minimize2 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
+import { syncMealPlanChange } from '../utils/realtimeSync'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 
 const DEFAULT_QUICK_QUESTIONS = [
     "⚡ High-protein Indian meal ideas",
@@ -40,6 +42,8 @@ function parseBotMessage(text) {
 export default function ChatBot() {
     const queryClient = useQueryClient()
     const [isOpen, setIsOpen] = useState(false)
+    const [isExpanded, setIsExpanded] = useState(false)
+    useBodyScrollLock(isOpen, true)
     const [messages, setMessages] = useState([
         { 
             id: 1, 
@@ -401,13 +405,7 @@ export default function ChatBot() {
             })
 
             // Invalidate React Query cache so Dashboard, Planner, Reports, and Tokens reflect updated calories
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] })
-            queryClient.invalidateQueries({ queryKey: ['progress'] })
-            queryClient.invalidateQueries({ queryKey: ['profile'] })
-            queryClient.invalidateQueries({ queryKey: ['summary'] })
-            queryClient.invalidateQueries({ queryKey: ['userTokens'] })
-            queryClient.invalidateQueries({ queryKey: ['tokens'] })
-            queryClient.invalidateQueries({ queryKey: ['groceryList'] })
+            syncMealPlanChange(queryClient)
 
             toast.success(`Logged ${food.name} (+${food.calories} kcal) & updated your plan!`, {
                 icon: '🍽️',
@@ -449,37 +447,55 @@ export default function ChatBot() {
     }
 
     return (
-        <div className="fixed bottom-20 sm:bottom-6 right-3 sm:right-6 z-40 flex flex-col items-end">
+        <div className="fixed bottom-20 sm:bottom-6 right-3 sm:right-6 z-40 flex flex-col items-end max-w-[calc(100vw-1.5rem)]">
             {/* Chat Window */}
             {isOpen && (
-                <div className="w-[calc(100vw-1.5rem)] sm:w-96 max-w-sm bg-white dark:bg-[#0E1B16] border border-slate-200/90 dark:border-white/10 shadow-2xl rounded-3xl flex flex-col overflow-hidden mb-3 transition-transform duration-200 transform origin-bottom-right max-h-[82dvh] sm:max-h-[75dvh]">
+                <div
+                    className={`bg-white dark:bg-[#0E1B16] border border-slate-200/90 dark:border-white/10 shadow-2xl rounded-2xl sm:rounded-3xl flex flex-col overflow-hidden mb-3 transition-all duration-200 transform origin-bottom-right w-[calc(100vw-1.5rem)] ${
+                        isExpanded
+                            ? 'h-[min(80dvh,680px)] sm:w-[min(92vw,44rem)] sm:h-[min(84dvh,760px)]'
+                            : 'h-[min(74dvh,560px)] sm:w-[clamp(23rem,36vw,30rem)] sm:h-[clamp(28rem,72dvh,42rem)]'
+                    }`}
+                >
                     {/* Header */}
                     <div className="bg-gradient-to-r from-[#1b4332] via-[#2d6a4f] to-[#40916c] p-3.5 sm:p-4 text-white flex justify-between items-center z-10 relative shadow-sm flex-shrink-0">
-                        <div className="flex items-center gap-2.5">
-                            <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-xl shadow-inner">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-xl shadow-inner shrink-0">
                                 🥑
                             </div>
-                            <div>
-                                <h3 className="font-bold text-sm leading-tight text-white flex items-center gap-1.5">
-                                    MetriBot AI
-                                    <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-400/30 border border-emerald-300/40 text-emerald-100 font-semibold tracking-wide">CLINICAL AI</span>
+                            <div className="min-w-0">
+                                <h3 className="font-bold text-sm leading-tight text-white flex items-center gap-1.5 truncate">
+                                    <span>MetriBot AI</span>
+                                    <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-400/30 border border-emerald-300/40 text-emerald-100 font-semibold tracking-wide shrink-0">CLINICAL AI</span>
                                 </h3>
-                                <p className="text-[10px] text-emerald-100/90 font-medium">Diet &amp; Nutrition Intelligence</p>
+                                <p className="text-[10px] text-emerald-100/90 font-medium truncate">Diet &amp; Nutrition Intelligence</p>
                             </div>
                         </div>
-                        <button
-                            onClick={() => setIsOpen(false)}
-                            className="text-white/80 hover:text-white focus:outline-none p-1.5 rounded-lg hover:bg-white/10 transition-colors"
-                            aria-label="Close Chat"
-                        >
-                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setIsExpanded((v) => !v)}
+                                className="hidden sm:inline-flex text-white/80 hover:text-white focus:outline-none p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+                                aria-label={isExpanded ? 'Compact Chat' : 'Expand Chat'}
+                                title={isExpanded ? 'Compact view' : 'Expand view'}
+                            >
+                                {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setIsOpen(false)}
+                                className="text-white/80 hover:text-white focus:outline-none p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+                                aria-label="Close Chat"
+                            >
+                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
                     </div>
 
                     {/* Messages Area */}
-                    <div className="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto bg-slate-50/70 dark:bg-[#060E0B]/60 flex flex-col gap-3.5 h-72 sm:h-96">
+                    <div className="flex-1 min-h-0 p-3 sm:p-4 overflow-y-auto overscroll-contain bg-slate-50/70 dark:bg-[#060E0B]/60 flex flex-col gap-3.5">
                         {messages.map((msg) => (
                             <div
                                 key={msg.id}

@@ -95,7 +95,7 @@ export default function CustomSelect({
                     ${sizeClasses[size] || sizeClasses.md}
                     ${isOpen
                         ? 'border-emerald-500 ring-4 ring-emerald-500/10 bg-white dark:bg-[#0E1B16] dark:border-emerald-400 dark:shadow-[0_0_20px_rgba(16,185,129,0.25)]'
-                        : 'border-slate-200 hover:border-slate-300 bg-white dark:bg-black/40 dark:border-white/20 dark:hover:border-white/30'
+                        : 'border-slate-200 hover:border-slate-300 bg-white dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
                     }
                     ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
                     shadow-sm

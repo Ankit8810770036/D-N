@@ -7,6 +7,7 @@ import BarcodeScanner from '../components/BarcodeScanner'
 import { Scan, Lock, Sparkles, Calendar, Zap, RefreshCw, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Check, Sunrise, Sun, Coffee, Moon, Apple } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
+import { syncMealPlanChange } from '../utils/realtimeSync'
 
 const mealIcons = { breakfast: Sunrise, lunch: Sun, snack: Coffee, dinner: Moon }
 const mealLabels = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' }
@@ -86,9 +87,7 @@ export default function Planner() {
                 payload.focus_nutrients = focusNutrients
             }
             const res = await api.post('/generate-plan', payload)
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] })
-            queryClient.invalidateQueries({ queryKey: ['groceryList'] })
-            queryClient.invalidateQueries({ queryKey: ['grocery-list'] })
+            syncMealPlanChange(queryClient)
             const focused = res.data?.focused_on
             toast.success(
                 focused?.length > 0
@@ -110,9 +109,7 @@ export default function Planner() {
             if (date < todayStr) {
                 setDate(todayStr)
             }
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] })
-            queryClient.invalidateQueries({ queryKey: ['groceryList'] })
-            queryClient.invalidateQueries({ queryKey: ['grocery-list'] })
+            syncMealPlanChange(queryClient)
             toast.success(res.data?.message || '7-Day AI Weekly Meal Plan generated successfully! 🥗', { duration: 3000 })
             setShowAiWeeklyModal(false)
         } catch (err) {
@@ -126,9 +123,7 @@ export default function Planner() {
         try {
             toast.loading('Swapping ingredient...', { id: 'swap' });
             await api.put(`/meal-item/${itemId}/swap`);
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] });
-            queryClient.invalidateQueries({ queryKey: ['groceryList'] });
-            queryClient.invalidateQueries({ queryKey: ['grocery-list'] });
+            syncMealPlanChange(queryClient);
             toast.success('Swapped perfectly! 🔄', { id: 'swap' });
         } catch (err) {
             toast.error(err.response?.data?.message || 'Swap failed.', { id: 'swap' });
@@ -177,9 +172,7 @@ export default function Planner() {
 
         try {
             await api.put(`/meal-item/${itemId}/consume`);
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] });
-            queryClient.invalidateQueries({ queryKey: ['summary'] });
-            queryClient.invalidateQueries({ queryKey: ['profile'] });
+            syncMealPlanChange(queryClient);
         } catch (err) {
             if (previousPlan) {
                 queryClient.setQueryData(['mealPlan', date], previousPlan);
@@ -220,9 +213,7 @@ export default function Planner() {
     const handleScannerDetected = (productData, wasLogged = false) => {
         if (wasLogged) {
             // Already logged and compensated via the scanner confirmation card
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] })
-            queryClient.invalidateQueries({ queryKey: ['progress'] })
-            queryClient.invalidateQueries({ queryKey: ['summary'] })
+            syncMealPlanChange(queryClient)
             return
         }
 
@@ -289,47 +280,6 @@ export default function Planner() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <div className="inline-flex items-center gap-1 bg-slate-100/80 dark:bg-white/5 p-1 rounded-xl border border-slate-200/70 dark:border-white/10">
-                            <button
-                                onClick={() => {
-                                    if (date <= minDate) return
-                                    const prev = new Date(date)
-                                    prev.setDate(prev.getDate() - 1)
-                                    setDate(prev.toISOString().split('T')[0])
-                                }}
-                                disabled={date <= minDate}
-                                className={`p-1.5 rounded-lg transition-colors ${date <= minDate
-                                    ? 'text-slate-300 dark:text-white/20 cursor-not-allowed'
-                                    : 'text-slate-600 hover:bg-white dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white'
-                                    }`}
-                                title={date <= minDate ? 'Limited to past 30 days' : 'Previous Day'}
-                            >
-                                <ChevronLeft className="w-4 h-4" />
-                            </button>
-                            <button
-                                onClick={() => setDate(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0])}
-                                className="px-2.5 py-1 text-xs font-bold rounded-lg bg-white dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 shadow-2xs transition-all"
-                            >
-                                Today
-                            </button>
-                            <button
-                                onClick={() => {
-                                    if (date >= maxDate) return
-                                    const next = new Date(date)
-                                    next.setDate(next.getDate() + 1)
-                                    setDate(next.toISOString().split('T')[0])
-                                }}
-                                disabled={date >= maxDate}
-                                className={`p-1.5 rounded-lg transition-colors ${date >= maxDate
-                                    ? 'text-slate-300 dark:text-white/20 cursor-not-allowed'
-                                    : 'text-slate-600 hover:bg-white dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white'
-                                    }`}
-                                title={date >= maxDate ? 'Limited to 30 days in advance' : 'Next Day'}
-                            >
-                                <ChevronRight className="w-4 h-4" />
-                            </button>
-                        </div>
-
                         <input
                             type="date"
                             min={minDate}
@@ -719,8 +669,8 @@ export default function Planner() {
             {/* Custom Food Modal */}
             {showCustomFoodModal && (
                 <div className="fixed inset-0 min-h-screen z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-                    <div className="bg-white dark:bg-[#0E1B16] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col my-auto relative border border-slate-200 dark:border-white/10">
-                        <div className="p-5 border-b border-slate-200 dark:border-white/10 flex justify-between items-center bg-slate-50 dark:bg-white/5">
+                    <div className="bg-white dark:bg-[#0E1B16] rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col my-auto relative border border-[#DCE8E1] dark:border-[#1B332A]">
+                        <div className="p-5 border-b border-[#DCE8E1] dark:border-[#1B332A] flex justify-between items-center bg-[#EEF5F1] dark:bg-[#14271F]">
                             <div>
                                 <h3 className="text-lg font-bold text-slate-800 dark:text-white/90">🍎 Add Custom Food</h3>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">Add to your personal database for AI planning.</p>
@@ -776,7 +726,7 @@ export default function Planner() {
                                     </label>
                                 </div>
                             </div>
-                            <div className="p-4 border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 flex justify-end gap-3">
+                            <div className="p-4 border-t border-[#DCE8E1] dark:border-[#1B332A] bg-[#EEF5F1] dark:bg-[#14271F] flex justify-end gap-3">
                                 <button type="button" onClick={() => setShowCustomFoodModal(false)} className="btn-secondary">Cancel</button>
                                 <button type="submit" disabled={loading} className="btn-primary">
                                     {loading ? 'Adding...' : 'Add Food 🍎'}

@@ -96,17 +96,12 @@ class HealthProfileController extends Controller
             $validated['gender']
         );
         $tdee   = $this->calculator->calculateTDEE($bmr, $validated['activity_level']);
-        $target = $this->calculator->calculateCaloriesTarget($tdee, $validated['goal'], $validated['gender']);
-
-        $pace = $validated['weekly_pace'] ?? '0.5';
-        if ($validated['goal'] === 'lose') {
-            $delta = $pace === '0.25' ? 275 : ($pace === '0.75' ? 700 : 500);
-            $floor = $validated['gender'] === 'female' ? 1200 : 1500;
-            $target = max($floor, round($tdee - $delta));
-        } elseif ($validated['goal'] === 'gain') {
-            $delta = $pace === '0.25' ? 250 : ($pace === '0.75' ? 550 : 400);
-            $target = round($tdee + $delta);
-        }
+        $target = $this->calculator->calculateCaloriesTarget(
+            $tdee,
+            $validated['goal'],
+            $validated['gender'],
+            $validated['weekly_pace'] ?? '0.5'
+        );
 
         $profile->update(array_merge($validated, [
             'bmi'             => $bmi,
@@ -114,6 +109,8 @@ class HealthProfileController extends Controller
             'tdee'            => $tdee,
             'calories_target' => $target,
         ]));
+
+        ReportController::clearSummaryCache($user->id);
 
         return response()->json([
             'message' => 'Profile updated successfully',
@@ -167,7 +164,7 @@ class HealthProfileController extends Controller
             $profile->gender
         );
         $tdee   = $this->calculator->calculateTDEE($bmr, $profile->activity_level);
-        $target = $this->calculator->calculateCaloriesTarget($tdee, $profile->goal);
+        $target = $this->calculator->calculateCaloriesTarget($tdee, $profile->goal, $profile->gender, $profile->weekly_pace ?? '0.5');
 
         $oldMetrics = [
             'weight_kg'       => (float) $profile->weight_kg,
@@ -184,6 +181,8 @@ class HealthProfileController extends Controller
             'tdee'            => $tdee,
             'calories_target' => $target,
         ]);
+
+        ReportController::clearSummaryCache($user->id);
 
         return response()->json([
             'message'     => 'Targets successfully recalibrated for your new weight!',

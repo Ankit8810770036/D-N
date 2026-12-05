@@ -92,18 +92,24 @@ import AppLayout from './components/AppLayout'
 import ErrorBoundary from './components/ErrorBoundary'
 import InstallPrompt from './components/InstallPrompt'
 import OfflineBanner from './components/OfflineBanner'
+import { subscribeRealtimeSync } from './utils/realtimeSync'
 
 const queryClient = new QueryClient({
     defaultOptions: {
         queries: {
-            refetchOnWindowFocus: 'always', // Silent background update on tab/window re-focus for dynamic stats
-            refetchOnMount: false,
+            refetchOnWindowFocus: true, // Refetch on tab/window focus only when stale
+            refetchOnMount: true,
             retry: 1,
             staleTime: 5 * 60 * 1000, // 5 minutes: cached data loads instantly (0ms) without refetch
             gcTime: 15 * 60 * 1000,   // 15 minutes garbage collection in memory
         },
     },
 })
+
+function RealtimeSyncListener() {
+    useEffect(() => subscribeRealtimeSync(queryClient), [])
+    return null
+}
 
 function PrivateRoute({ children }) {
     const { user, loading } = useAuth()
@@ -204,6 +210,7 @@ export default function App() {
             <ThemeProvider>
                 <AuthProvider>
                     <BrowserRouter>
+                        <RealtimeSyncListener />
                         <OfflineBanner />
                         <ScrollToTop />
                         <AppRoutes />

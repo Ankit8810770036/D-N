@@ -44,14 +44,21 @@ class PushSubscriptionController extends Controller
             'hydration_interval_mins' => (int) ($incomingSchedule['hydration_interval_mins'] ?? $existingSchedule['hydration_interval_mins'] ?? 120),
         ];
 
-        $profile->update([
+        $updateData = [
             'reminder_preferences' => [
                 'meal' => (bool) $validated['meal'],
                 'hydration' => (bool) $validated['hydration'],
                 'workout' => (bool) $validated['workout'],
                 'schedule' => $schedule,
             ],
-        ]);
+        ];
+
+        // Clear daily deduplication state when custom schedule times are updated so new times can fire today
+        if (!empty($incomingSchedule)) {
+            $updateData['reminder_state'] = null;
+        }
+
+        $profile->update($updateData);
 
         return response()->json([
             'message' => 'Reminder preferences saved.',

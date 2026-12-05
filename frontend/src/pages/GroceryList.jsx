@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { syncQueryKeys } from '../utils/realtimeSync';
 import {
     ShoppingBag,
     CheckCircle,
@@ -104,6 +105,9 @@ const GroceryList = () => {
             }
 
             return { previousData };
+        },
+        onSuccess: () => {
+            syncQueryKeys(queryClient, ['groceryList', 'grocery-list']);
         },
         onError: (err, variables, context) => {
             if (context?.previousData) {
@@ -316,17 +320,6 @@ const GroceryList = () => {
                     </button>
                 </div>
             </div>
-
-            {/* ── Date pills ── */}
-            {planDates.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                    {planDates.map(d => (
-                        <span key={d} className="inline-flex items-center gap-1 text-xs bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 py-1 rounded-full font-semibold">
-                            <Calendar className="w-3 h-3" /> {d}
-                        </span>
-                    ))}
-                </div>
-            )}
 
             {/* ── Progress & Family Portion Scaling Bar ── */}
             {groceries.length > 0 && (

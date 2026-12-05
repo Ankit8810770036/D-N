@@ -17,24 +17,29 @@ const CATEGORY_MAP = {
 export default function AdminFeedbackList() {
     const [selectedCategory, setSelectedCategory] = useState('all')
     const [selectedStatus, setSelectedStatus] = useState('all')
+    const [page, setPage] = useState(1)
     const [expandedFeedbackId, setExpandedFeedbackId] = useState(null)
     const queryClient = useQueryClient()
 
     const { data: rawData, isLoading, isError, error, refetch } = useQuery({
-        queryKey: ['adminFeedbacks', selectedCategory, selectedStatus],
+        queryKey: ['adminFeedbacks', selectedCategory, selectedStatus, page],
         queryFn: async () => {
-            const params = {}
+            const params = { page }
             if (selectedCategory !== 'all') params.category = selectedCategory
             if (selectedStatus !== 'all') params.status = selectedStatus
             const res = await api.get('/admin/feedbacks', { params })
             return res.data
         },
+        keepPreviousData: true,
     })
 
     // Handle array or paginated response safely
     const feedbackList = Array.isArray(rawData) 
         ? rawData 
         : (rawData?.feedbacks?.data || rawData?.feedbacks || rawData?.data || [])
+    const totalCount = rawData?.total ?? feedbackList.length
+    const currentPage = rawData?.current_page ?? page
+    const lastPage = rawData?.last_page ?? 1
 
     const statusMutation = useMutation({
         mutationFn: async ({ id, status }) => {
@@ -85,7 +90,7 @@ export default function AdminFeedbackList() {
                 </div>
                 <div className="badge badge-green flex items-center gap-2 px-4 py-2 self-start sm:self-auto">
                     <MessageSquare className="w-4 h-4" />
-                    <span>{feedbackList.length} Submissions</span>
+                    <span>{totalCount} Submissions</span>
                 </div>
             </div>
 
@@ -97,7 +102,7 @@ export default function AdminFeedbackList() {
                         <Filter className="w-3.5 h-3.5" /> Category:
                     </span>
                     <button
-                        onClick={() => setSelectedCategory('all')}
+                        onClick={() => { setSelectedCategory('all'); setPage(1) }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
                             selectedCategory === 'all'
                                 ? 'bg-emerald-600 text-white shadow-sm'
@@ -109,7 +114,7 @@ export default function AdminFeedbackList() {
                     {Object.entries(CATEGORY_MAP).map(([key, item]) => (
                         <button
                             key={key}
-                            onClick={() => setSelectedCategory(key)}
+                            onClick={() => { setSelectedCategory(key); setPage(1) }}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
                                 selectedCategory === key
                                     ? 'bg-emerald-600 text-white shadow-sm'
@@ -127,7 +132,7 @@ export default function AdminFeedbackList() {
                     <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Status:</span>
                     <select
                         value={selectedStatus}
-                        onChange={(e) => setSelectedStatus(e.target.value)}
+                        onChange={(e) => { setSelectedStatus(e.target.value); setPage(1) }}
                         className="select-sm"
                     >
                         <option value="all">⚡ All Statuses</option>
@@ -276,6 +281,32 @@ export default function AdminFeedbackList() {
                             </div>
                         )
                     })}
+                </div>
+            )}
+
+            {lastPage > 1 && (
+                <div className="flex items-center justify-between gap-4 pt-2">
+                    <span className="text-xs font-semibold text-slate-500">
+                        Page {currentPage} of {lastPage} ({totalCount} total)
+                    </span>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setPage((p) => Math.max(1, p - 1))}
+                            disabled={currentPage <= 1}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-white/10 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
+                        >
+                            Previous
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setPage((p) => Math.min(lastPage, p + 1))}
+                            disabled={currentPage >= lastPage}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-white/10 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
+                        >
+                            Next
+                        </button>
+                    </div>
                 </div>
             )}
         </div>

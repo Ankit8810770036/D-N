@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { getErrorMessage } from '../utils/errors';
 
 import { useAuth } from '../context/AuthContext';
+import { syncMealPlanChange } from '../utils/realtimeSync';
 
 const POPULAR_INGREDIENTS = [
     'Besan', 'Paneer', 'Eggs', 'Spinach', 'Onion', 'Tomato',
@@ -105,10 +106,7 @@ const Cookbook = () => {
                 adjust_meal_plan: true,
             });
             setLoggedMeals((prev) => ({ ...prev, [idx]: true }));
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] });
-            queryClient.invalidateQueries({ queryKey: ['summary'] });
-            queryClient.invalidateQueries({ queryKey: ['profile'] });
-            queryClient.invalidateQueries({ queryKey: ['tokens'] });
+            syncMealPlanChange(queryClient);
             toast.success(`Logged ${meal.name} (+${meal.calories} kcal)! +10 🪙`);
         } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to log meal.'));
@@ -144,39 +142,66 @@ const Cookbook = () => {
         <div className="space-y-6 pb-20 animate-fade-in">
 
             {/* Page Header */}
-            <div className="page-header flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2.5">
-                        <BookOpen className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <h1 className="page-title">Healthy Indian Cookbook</h1>
-                    </div>
-                    <p className="page-subtitle">Nutritious Indian recipes tailored to your health profile</p>
+            <div className="page-header mb-0">
+                <div className="flex items-center gap-2.5">
+                    <BookOpen className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <h1 className="page-title">Healthy Indian Cookbook</h1>
                 </div>
+                <p className="page-subtitle">Nutritious Indian recipes tailored to your health profile</p>
+            </div>
+
+            {/* Aligned Toolbar: Search, Category Filter & Mode Switcher */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 w-full">
+                {activeMode === 'cookbook' ? (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
+                        <div className="relative flex-1 lg:max-w-md min-w-0">
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/30 w-4 h-4" />
+                            <input
+                                type="text"
+                                placeholder="Search recipes (e.g. Palak Paneer)..."
+                                className="input-field pl-11 h-11 text-xs sm:text-sm w-full"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </div>
+                        <select
+                            value={filterType}
+                            onChange={(e) => setFilterType(e.target.value)}
+                            className="select-field h-11 py-0 text-xs sm:text-sm font-bold w-full sm:w-44 shrink-0"
+                        >
+                            <option value="all">All Recipes</option>
+                            <option value="free">Standard</option>
+                            <option value="premium">Premium</option>
+                        </select>
+                    </div>
+                ) : (
+                    <div className="hidden lg:block" />
+                )}
 
                 {/* Mode Switcher */}
-                <div className="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-black/40 border border-slate-200/80 dark:border-white/15 self-start md:self-auto shrink-0">
+                <div className="inline-flex h-11 p-1 rounded-xl bg-[#EEF5F1] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] self-start lg:self-auto shrink-0">
                     <button
                         type="button"
                         onClick={() => setActiveMode('cookbook')}
-                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all flex items-center gap-1.5 ${
+                        className={`px-3.5 h-full rounded-lg text-xs sm:text-sm font-bold border transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                             activeMode === 'cookbook'
                                 ? 'option-active'
                                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                     >
-                        <BookOpen className="w-4 h-4" />
+                        <BookOpen className="w-4 h-4 shrink-0" />
                         <span>Browse Cookbook</span>
                     </button>
                     <button
                         type="button"
                         onClick={() => setActiveMode('kitchen')}
-                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all flex items-center gap-1.5 ${
+                        className={`px-3.5 h-full rounded-lg text-xs sm:text-sm font-bold border transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                             activeMode === 'kitchen'
                                 ? 'option-active'
                                 : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                     >
-                        <ChefHat className="w-4 h-4" />
+                        <ChefHat className="w-4 h-4 shrink-0" />
                         <span>What&apos;s in My Kitchen?</span>
                     </button>
                 </div>
@@ -423,28 +448,6 @@ const Cookbook = () => {
                 </div>
             ) : (
             <>
-            {/* Search & Filter */}
-            <div className="flex items-center gap-3 w-full">
-                <div className="relative flex-1 md:max-w-sm">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/30 w-4 h-4" />
-                    <input
-                        type="text"
-                        placeholder="Search recipes (e.g. Palak Paneer)..."
-                        className="input-field pl-11 py-3 w-full"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                </div>
-                <select
-                    value={filterType}
-                    onChange={(e) => setFilterType(e.target.value)}
-                    className="select-field py-3 text-xs sm:text-sm font-bold w-36 sm:w-44 shrink-0"
-                >
-                    <option value="all">🌟 All Recipes</option>
-                    <option value="free">🥗 Standard</option>
-                    <option value="premium">👑 Premium</option>
-                </select>
-            </div>
 
             {/* Stats bar */}
             <div className="flex items-center gap-4 text-sm text-slate-500 dark:text-white/40">

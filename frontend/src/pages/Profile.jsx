@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
 import { Camera, Trash2, User as UserIcon, Lock, Bell, Clock, Download, FileText, ShieldCheck, Eye, EyeOff, X, Check } from 'lucide-react'
 import CustomSelect from '../components/CustomSelect'
+import { syncProfileChange } from '../utils/realtimeSync'
 import { getPushPermission, isPushSupported, sendTestPush, subscribeToPush, unsubscribeFromPush } from '../utils/pushNotifications'
 
 const activityLevels = [
@@ -358,23 +359,23 @@ export default function Profile() {
         if (!age || !h || !w || h < 50 || w < 10) return null
 
         const hm = h / 100
-        const bmi = +(w / (hm * hm)).toFixed(1)
+        const bmi = +(w / (hm * hm)).toFixed(2)
         const bmiLabel = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Overweight' : 'Obese'
 
         const bmrBase = (10 * w) + (6.25 * h) - (5 * age)
-        const bmr = Math.round(form.gender === 'female' ? bmrBase - 161 : bmrBase + 5)
+        const bmr = +((form.gender === 'female' ? bmrBase - 161 : bmrBase + 5)).toFixed(2)
 
         const multMap = { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725, very_active: 1.9 }
-        const tdee = Math.round(bmr * (multMap[form.activity_level] || 1.2))
+        const tdee = +(bmr * (multMap[form.activity_level] || 1.2)).toFixed(2)
 
-        let target = tdee
+        const floor = form.gender === 'female' ? 1200 : 1500
+        let target = Math.round(Math.max(floor, tdee))
         if (form.goal === 'lose') {
             const delta = form.weekly_pace === '0.25' ? 275 : (form.weekly_pace === '0.75' ? 700 : 500)
-            const floor = form.gender === 'female' ? 1200 : 1500
-            target = Math.max(floor, tdee - delta)
+            target = Math.round(Math.max(floor, tdee - delta))
         } else if (form.goal === 'gain') {
             const delta = form.weekly_pace === '0.25' ? 250 : (form.weekly_pace === '0.75' ? 550 : 400)
-            target = tdee + delta
+            target = Math.round(tdee + delta)
         }
 
         const water = +(w * 0.033).toFixed(2)
@@ -437,9 +438,7 @@ export default function Profile() {
         setLoading(true)
         try {
             await api.put('/profile/update', form)
-            queryClient.invalidateQueries({ queryKey: ['profile'] })
-            queryClient.invalidateQueries({ queryKey: ['summary'] })
-            queryClient.invalidateQueries({ queryKey: ['mealPlan'] })
+            syncProfileChange(queryClient)
 
             // Sync AuthContext so navbar/sidebar reflect any name or role changes immediately
             const { data: freshUser } = await api.get('/me')
@@ -485,7 +484,15 @@ export default function Profile() {
                 : displayBmi < 30
                     ? { label: 'Overweight', pillClass: 'bg-[#FEF3C7] text-[#B45309] border-[#B45309]/25 dark:bg-[#32280E] dark:text-[#FBBF24] dark:border-[#FBBF24]/30' }
                     : { label: 'Obese', pillClass: 'bg-rose-50 text-[#DC2626] border-[#DC2626]/25 dark:bg-[#2c1215] dark:text-[#F87171] dark:border-[#F87171]/30' }
-    const bmiMarkerPct = displayBmi !== null ? Math.min(96, Math.max(4, ((displayBmi - 15) / 20) * 100)) : 0
+    const getBMIMarkerPct = (bmi) => {
+        if (bmi === null || Number.isNaN(bmi)) return 0
+        if (bmi < 18.5) return Math.min(24.5, Math.max(4, ((bmi - 12) / 6.5) * 21 + 4))
+        if (bmi < 25) return 25 + ((bmi - 18.5) / 6.5) * 25
+        if (bmi < 30) return 50 + ((bmi - 25) / 5) * 25
+        return Math.min(96, 75 + ((bmi - 30) / 10) * 21)
+    }
+
+    const bmiMarkerPct = getBMIMarkerPct(displayBmi)
 
     const completenessFields = [form.age, form.gender, form.sleep_hours, form.height_cm, form.weight_kg, form.target_weight_kg, form.waist_cm, form.goal, form.food_preference, form.activity_level]
     const completenessPct = Math.round((completenessFields.filter(v => v !== '' && v !== null && v !== undefined).length / completenessFields.length) * 100)
@@ -747,11 +754,10 @@ export default function Profile() {
                                             type="button"
                                             key={v}
                                             onClick={() => set('goal', v)}
-                                            className={`p-3.5 rounded-xl border text-left transition-all ${
-                                                active
-                                                    ? 'bg-[#DDF5E8] border-[#047857] dark:bg-[#11382B] dark:border-[#34D399]'
-                                                    : 'bg-[#EEF5F1] border-[#DCE8E1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
-                                            }`}
+                                            className={`p-3.5 rounded-xl border text-left transition-all ${active
+                                                ? 'bg-[#DDF5E8] border-[#047857] dark:bg-[#11382B] dark:border-[#34D399]'
+                                                : 'bg-[#EEF5F1] border-[#DCE8E1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
+                                                }`}
                                         >
                                             <p className={`text-sm font-bold ${active ? 'text-[#047857] dark:text-[#34D399]' : 'text-[#0B1F17] dark:text-[#ECF7F1]'}`}>{title}</p>
                                             <p className={`text-xs mt-0.5 ${active ? 'text-[#4B6358] dark:text-[#93AFA2]' : 'text-[#647D71] dark:text-[#678578]'}`}>{sub}</p>
@@ -776,11 +782,10 @@ export default function Profile() {
                                                 type="button"
                                                 key={val}
                                                 onClick={() => set('weekly_pace', val)}
-                                                className={`p-2.5 rounded-xl border text-center transition-all ${
-                                                    active
-                                                        ? 'bg-[#DDF5E8] border-[#047857] dark:bg-[#11382B] dark:border-[#34D399]'
-                                                        : 'bg-[#EEF5F1] border-[#DCE8E1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
-                                                }`}
+                                                className={`p-2.5 rounded-xl border text-center transition-all ${active
+                                                    ? 'bg-[#DDF5E8] border-[#047857] dark:bg-[#11382B] dark:border-[#34D399]'
+                                                    : 'bg-[#EEF5F1] border-[#DCE8E1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
+                                                    }`}
                                             >
                                                 <p className={`text-xs font-bold tabular-nums ${active ? 'text-[#047857] dark:text-[#34D399]' : 'text-[#0B1F17] dark:text-[#ECF7F1]'}`}>{lbl}</p>
                                                 <p className="text-[11px] text-[#647D71] dark:text-[#678578]">{sub}</p>
@@ -792,7 +797,7 @@ export default function Profile() {
                                 {showScheduleEditor && (
                                     <form
                                         onSubmit={handleSaveSchedule}
-                                        className="p-4 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3"
+                                        className="p-4 rounded-xl bg-[#F6FAF7] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] space-y-3"
                                     >
                                         <div className="flex items-center justify-between gap-2">
                                             <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -913,11 +918,10 @@ export default function Profile() {
                                             type="button"
                                             key={v}
                                             onClick={() => set('food_preference', v)}
-                                            className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all inline-flex items-center gap-1.5 ${
-                                                active
-                                                    ? 'bg-[#DDF5E8] border-[#047857] text-[#047857] dark:bg-[#11382B] dark:border-[#34D399] dark:text-[#34D399]'
-                                                    : 'bg-[#EEF5F1] border-[#DCE8E1] text-[#4B6358] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#93AFA2] dark:hover:border-[#34D399]/40'
-                                            } ${locked ? 'opacity-80' : ''}`}
+                                            className={`px-4 py-2 text-xs font-semibold rounded-xl border transition-all inline-flex items-center gap-1.5 ${active
+                                                ? 'bg-[#DDF5E8] border-[#047857] text-[#047857] dark:bg-[#11382B] dark:border-[#34D399] dark:text-[#34D399]'
+                                                : 'bg-[#EEF5F1] border-[#DCE8E1] text-[#4B6358] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#93AFA2] dark:hover:border-[#34D399]/40'
+                                                } ${locked ? 'opacity-80' : ''}`}
                                         >
                                             {active && <Check className="w-3.5 h-3.5 shrink-0" />}
                                             <span>{label}</span>
@@ -938,13 +942,11 @@ export default function Profile() {
                                             type="button"
                                             key={al.value}
                                             onClick={() => set('activity_level', al.value)}
-                                            className={`min-h-[54px] p-3 rounded-xl border text-left transition-all ${
-                                                idx === activityLevels.length - 1 ? 'col-span-2 sm:col-span-1' : ''
-                                            } ${
-                                                active
+                                            className={`min-h-[54px] p-3 rounded-xl border text-left transition-all ${idx === activityLevels.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                                                } ${active
                                                     ? 'bg-[#DDF5E8] border-[#047857] dark:bg-[#11382B] dark:border-[#34D399]'
                                                     : 'bg-[#EEF5F1] border-[#DCE8E1] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:hover:border-[#34D399]/40'
-                                            }`}
+                                                }`}
                                         >
                                             <p className={`text-xs font-bold ${active ? 'text-[#047857] dark:text-[#34D399]' : 'text-[#0B1F17] dark:text-[#ECF7F1]'}`}>{al.label}</p>
                                             <p className={`text-[11px] mt-0.5 ${active ? 'text-[#4B6358] dark:text-[#93AFA2]' : 'text-[#647D71] dark:text-[#678578]'}`}>{al.desc}</p>
@@ -1052,11 +1054,10 @@ export default function Profile() {
                                         type="button"
                                         key={d}
                                         onClick={() => toggle('diseases', d)}
-                                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold border capitalize transition-all ${
-                                            active
-                                                ? 'bg-rose-50 border-[#DC2626] text-[#DC2626] dark:bg-[#2c1215] dark:border-[#F87171] dark:text-[#F87171]'
-                                                : 'bg-[#EEF5F1] border-[#DCE8E1] text-[#4B6358] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#93AFA2] dark:hover:border-[#F87171]/50'
-                                        }`}
+                                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold border capitalize transition-all ${active
+                                            ? 'bg-rose-50 border-[#DC2626] text-[#DC2626] dark:bg-[#2c1215] dark:border-[#F87171] dark:text-[#F87171]'
+                                            : 'bg-[#EEF5F1] border-[#DCE8E1] text-[#4B6358] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#93AFA2] dark:hover:border-[#F87171]/50'
+                                            }`}
                                     >
                                         {d === 'pcod' ? 'PCOD' : d.replace('_', ' ')}
                                     </button>
@@ -1081,11 +1082,10 @@ export default function Profile() {
                                         type="button"
                                         key={a}
                                         onClick={() => toggle('allergies', a)}
-                                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold border capitalize transition-all ${
-                                            active
-                                                ? 'bg-[#FEF3C7] border-[#B45309] text-[#B45309] dark:bg-[#32280E] dark:border-[#FBBF24] dark:text-[#FBBF24]'
-                                                : 'bg-[#EEF5F1] border-[#DCE8E1] text-[#4B6358] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#93AFA2] dark:hover:border-[#FBBF24]/50'
-                                        }`}
+                                        className={`px-3.5 py-2 rounded-xl text-xs font-semibold border capitalize transition-all ${active
+                                            ? 'bg-[#FEF3C7] border-[#B45309] text-[#B45309] dark:bg-[#32280E] dark:border-[#FBBF24] dark:text-[#FBBF24]'
+                                            : 'bg-[#EEF5F1] border-[#DCE8E1] text-[#4B6358] hover:border-[#047857]/40 dark:bg-[#14271F] dark:border-[#1B332A] dark:text-[#93AFA2] dark:hover:border-[#FBBF24]/50'
+                                            }`}
                                     >
                                         {a}
                                     </button>
@@ -1127,11 +1127,11 @@ export default function Profile() {
                     aria-labelledby="safety-controls-title"
                 >
                     <div
-                        className="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-[#0E1B16] border border-slate-200 dark:border-emerald-500/20 shadow-2xl overflow-hidden"
+                        className="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl bg-white dark:bg-[#0E1B16] border border-[#DCE8E1] dark:border-[#1B332A] shadow-2xl overflow-hidden"
                         onClick={e => e.stopPropagation()}
                     >
                         {/* Modal Header */}
-                        <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-[#14271F] shrink-0">
+                        <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-[#DCE8E1] dark:border-[#1B332A] bg-[#EEF5F1] dark:bg-[#14271F] shrink-0">
                             <div className="flex items-center gap-3">
                                 <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shrink-0">
                                     <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -1234,20 +1234,19 @@ export default function Profile() {
                             </form>
 
                             {/* Notification / Reminder Preferences */}
-                            <div className="pt-5 border-t border-slate-200/80 dark:border-white/10 space-y-3">
+                            <div className="pt-5 border-t border-[#DCE8E1] dark:border-[#1B332A] space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                         <Bell className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                         <span>Reminder Preferences</span>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                            pushPermission === 'granted'
-                                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                                : pushPermission === 'denied'
-                                                    ? 'bg-rose-500/15 text-rose-500'
-                                                    : 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400'
-                                        }`}>
+                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${pushPermission === 'granted'
+                                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                            : pushPermission === 'denied'
+                                                ? 'bg-rose-500/15 text-rose-500'
+                                                : 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400'
+                                            }`}>
                                             {pushPermission === 'granted' ? 'Push Active' : pushPermission === 'denied' ? 'Push Blocked' : 'Push Ready'}
                                         </span>
                                         <button
@@ -1282,8 +1281,8 @@ export default function Profile() {
                                                 onClick={() => toggleReminder(item.key)}
                                                 className={`p-3 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${
                                                     enabled
-                                                        ? 'border-emerald-500/50 bg-emerald-50 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/40'
-                                                        : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/20'
+                                                        ? 'border-[#047857]/50 bg-[#DDF5E8] text-[#0B1F17] dark:bg-[#11382B] dark:text-[#ECF7F1] dark:border-[#34D399]/45'
+                                                        : 'bg-[#F6FAF7] dark:bg-[#14271F] border-[#DCE8E1] dark:border-[#1B332A] text-[#4B6358] dark:text-[#93AFA2] hover:border-[#047857]/40 dark:hover:border-[#34D399]/40'
                                                 }`}
                                             >
                                                 <div className="min-w-0">
@@ -1301,7 +1300,7 @@ export default function Profile() {
                                 {showScheduleEditor && (
                                     <form
                                         onSubmit={handleSaveSchedule}
-                                        className="p-4 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3"
+                                        className="p-4 rounded-xl bg-[#F6FAF7] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] space-y-3"
                                     >
                                         <div className="flex items-center justify-between gap-2">
                                             <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -1404,7 +1403,7 @@ export default function Profile() {
                             </div>
 
                             {/* Export My Health Data */}
-                            <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="p-4 rounded-xl bg-[#F6FAF7] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div>
                                     <p className="text-sm font-bold text-slate-900 dark:text-white">Export My Health Data</p>
                                     <p className="text-xs text-slate-500 dark:text-slate-400">Download a portable copy of your profile, metrics, and health report.</p>

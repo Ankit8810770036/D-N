@@ -85,7 +85,7 @@ class ProgressController extends Controller
                 $calculator = app(\App\Services\HealthCalculatorService::class);
                 $newBmr    = $calculator->calculateBMR($newWeight, (float) $profile->height_cm, (int) $profile->age, $profile->gender);
                 $newTdee   = $calculator->calculateTDEE($newBmr, $profile->activity_level);
-                $newTarget = $calculator->calculateCaloriesTarget($newTdee, $profile->goal);
+                $newTarget = $calculator->calculateCaloriesTarget($newTdee, $profile->goal, $profile->gender, $profile->weekly_pace ?? '0.5');
 
                 $direction = $diff < 0 ? 'lost' : 'gained';
                 $absDiff   = abs($diff);
@@ -111,6 +111,8 @@ class ProgressController extends Controller
             }
         }
         // ───────────────────────────────────────────────────────────────────
+
+        ReportController::clearSummaryCache($user->id);
 
         return response()->json([
             'message'              => 'Progress logged successfully',
@@ -165,7 +167,7 @@ class ProgressController extends Controller
                 $calculator = app(\App\Services\HealthCalculatorService::class);
                 $newBmr    = $calculator->calculateBMR((float) $weightLatest, (float) $profile->height_cm, (int) $profile->age, $profile->gender);
                 $newTdee   = $calculator->calculateTDEE($newBmr, $profile->activity_level);
-                $newTarget = $calculator->calculateCaloriesTarget($newTdee, $profile->goal);
+                $newTarget = $calculator->calculateCaloriesTarget($newTdee, $profile->goal, $profile->gender, $profile->weekly_pace ?? '0.5');
 
                 $direction = $diff < 0 ? 'lost' : 'gained';
                 $absDiff   = abs($diff);

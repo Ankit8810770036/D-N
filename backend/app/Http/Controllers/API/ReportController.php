@@ -9,10 +9,16 @@ use App\Models\UserBadge;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Exception;
 
 class ReportController extends Controller
 {
+    public static function clearSummaryCache(int $userId): void
+    {
+        $version = (int) Cache::get("report_summary_v:{$userId}", 1);
+        Cache::put("report_summary_v:{$userId}", $version + 1, now()->addHours(24));
+    }
     public function downloadPDF(Request $request)
     {
         try {
@@ -148,72 +154,83 @@ class ReportController extends Controller
     public function summary(Request $request, \App\Services\AchievementService $achievementService)
     {
         try {
-            $user    = $request->user()->load('profile');
-            $profile = $user->profile;
+            $user = $request->user();
+            $version = (int) Cache::get("report_summary_v:{$user->id}", 1);
+            $dateKey = $request->input('date') ?: 'default';
+            $cacheKey = "report_summary:{$user->id}:v{$version}:{$dateKey}";
 
-            $totalPlans = MealPlan::where('user_id', $user->id)->count();
+            $payload = Cache::remember($cacheKey, 30, function () use ($user, $achievementService, $request) {
+                $user->load('profile');
+                $profile = $user->profile;
 
-            // Portable cross-database aggregate queries (PostgreSQL, MySQL, SQLite)
-            $totalLogs   = ProgressLog::where('user_id', $user->id)->count();
-            $workoutDays = ProgressLog::where('user_id', $user->id)->where('workout_done', true)->count();
-            $avgCalories = ProgressLog::where('user_id', $user->id)->whereNotNull('calories_consumed')->avg('calories_consumed');
-            $avgWeight   = ProgressLog::where('user_id', $user->id)->whereNotNull('weight')->avg('weight');
+                $totalPlans = MealPlan::where('user_id', $user->id)->count();
 
-            $latestLog = ProgressLog::where('user_id', $user->id)
-                ->latest('date')
-                ->first(['date', 'weight']);
+                // Single portable aggregate query (PostgreSQL, MySQL, SQLite)
+                $agg = ProgressLog::where('user_id', $user->id)
+                    ->selectRaw('COUNT(*) as total_logs, SUM(CASE WHEN workout_done = 1 THEN 1 ELSE 0 END) as workout_days, AVG(calories_consumed) as avg_calories, AVG(weight) as avg_weight')
+                    ->first();
+                $totalLogs   = (int) ($agg->total_logs ?? 0);
+                $workoutDays = (int) ($agg->workout_days ?? 0);
+                $avgCalories = $agg->avg_calories;
+                $avgWeight   = $agg->avg_weight;
 
-            $streakStats = ['current_streak' => 0, 'longest_streak' => 0, 'streak' => 0];
-            $formattedBadges = [];
+                $latestLog = ProgressLog::where('user_id', $user->id)
+                    ->latest('date')
+                    ->first(['date', 'weight']);
 
-            try {
-                $achievementService->checkAchievements($user);
-                $streakStats = $achievementService->getStreakStats($user, $request->input('date'));
-                $badges = UserBadge::where('user_id', $user->id)
-                    ->orderBy('earned_at', 'desc')
-                    ->get();
+                $streakStats = ['current_streak' => 0, 'longest_streak' => 0, 'streak' => 0];
+                $formattedBadges = [];
 
-                $badgeNameMap = [
-                    'streak_7'          => '7-Day Streak Warrior',
-                    'streak_14'         => '14-Day Consistency Master',
-                    'streak_30'         => '30-Day Nutrition Legend',
-                    'starter'           => 'First Step Starter',
-                    'culinary_explorer' => 'Culinary Explorer',
-                    'water_champion'    => 'Hydration Hero',
-                    'goal_reached'      => 'Goal Crusher',
-                ];
+                try {
+                    $streakStats = $achievementService->getStreakStats($user, $request->input('date'));
+                    $badges = UserBadge::where('user_id', $user->id)
+                        ->orderBy('earned_at', 'desc')
+                        ->get();
 
-                $formattedBadges = $badges->map(function ($b) use ($badgeNameMap) {
-                    return [
-                        'id'            => $b->id,
-                        'badge_type'    => $b->badge_type,
-                        'badge_name'    => $badgeNameMap[$b->badge_type] ?? ucwords(str_replace('_', ' ', $b->badge_type)),
-                        'earned_at'     => $b->earned_at,
-                        'celebrated_at' => $b->celebrated_at,
+                    $badgeNameMap = [
+                        'streak_7'          => '7-Day Streak Warrior',
+                        'streak_14'         => '14-Day Consistency Master',
+                        'streak_30'         => '30-Day Nutrition Legend',
+                        'starter'           => 'First Step Starter',
+                        'culinary_explorer' => 'Culinary Explorer',
+                        'water_champion'    => 'Hydration Hero',
+                        'goal_reached'      => 'Goal Crusher',
                     ];
-                });
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning('Streak/badge check warning in Report summary: ' . $e->getMessage());
-            }
 
-            return response()->json([
-                'user'    => $user->only('name', 'email', 'profile_photo_url'),
-                'profile' => $profile,
-                'stats'   => [
-                    'total_plans_generated' => (int) $totalPlans,
-                    'total_logs'            => (int) $totalLogs,
-                    'workout_days'          => (int) $workoutDays,
-                    'latest_weight'         => $latestLog?->weight,
-                    'latest_log_date'       => $latestLog?->date,
-                    'streak'                => (int) $streakStats['current_streak'],
-                    'current_streak'        => (int) $streakStats['current_streak'],
-                    'longest_streak'        => (int) $streakStats['longest_streak'],
-                    'avg_calories'          => $avgCalories ? round((float)$avgCalories, 0) : null,
-                    'avg_weight'            => $avgWeight   ? round((float)$avgWeight,   1) : null,
-                ],
-                'has_profile' => (bool) $profile,
-                'badges'      => $formattedBadges,
-            ]);
+                    $formattedBadges = $badges->map(function ($b) use ($badgeNameMap) {
+                        return [
+                            'id'            => $b->id,
+                            'badge_type'    => $b->badge_type,
+                            'badge_name'    => $badgeNameMap[$b->badge_type] ?? ucwords(str_replace('_', ' ', $b->badge_type)),
+                            'earned_at'     => $b->earned_at,
+                            'celebrated_at' => $b->celebrated_at,
+                        ];
+                    });
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('Streak/badge check warning in Report summary: ' . $e->getMessage());
+                }
+
+                return [
+                    'user'    => $user->only('name', 'email', 'profile_photo_url'),
+                    'profile' => $profile,
+                    'stats'   => [
+                        'total_plans_generated' => (int) $totalPlans,
+                        'total_logs'            => (int) $totalLogs,
+                        'workout_days'          => (int) $workoutDays,
+                        'latest_weight'         => $latestLog?->weight,
+                        'latest_log_date'       => $latestLog?->date,
+                        'streak'                => (int) $streakStats['current_streak'],
+                        'current_streak'        => (int) $streakStats['current_streak'],
+                        'longest_streak'        => (int) $streakStats['longest_streak'],
+                        'avg_calories'          => $avgCalories ? round((float)$avgCalories, 0) : null,
+                        'avg_weight'            => $avgWeight   ? round((float)$avgWeight,   1) : null,
+                    ],
+                    'has_profile' => (bool) $profile,
+                    'badges'      => $formattedBadges,
+                ];
+            });
+
+            return response()->json($payload);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Report summary failed: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
@@ -253,6 +270,8 @@ class ReportController extends Controller
             ->whereIn('id', $validated['badge_ids'])
             ->whereNull('celebrated_at')
             ->update(['celebrated_at' => now()]);
+
+        self::clearSummaryCache($request->user()->id);
 
         return response()->json([
             'marked' => $updated,

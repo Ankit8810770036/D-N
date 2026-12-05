@@ -129,11 +129,11 @@ export default function FeedbackModal({ isOpen, onClose, onSuccess, initialCateg
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
             <div 
-                className="relative w-full max-w-lg bg-white dark:bg-[#0E1B16] rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col max-h-[90vh] animate-scaleIn font-outfit"
+                className="relative w-full max-w-lg bg-white dark:bg-[#0E1B16] rounded-2xl shadow-2xl border border-[#DCE8E1] dark:border-[#1B332A] overflow-hidden flex flex-col max-h-[90vh] animate-scaleIn font-outfit"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="px-6 py-5 border-b border-slate-100 dark:border-white/10 flex items-center justify-between bg-emerald-50/60 dark:bg-[#060E0B]">
+                <div className="px-6 py-5 border-b border-[#DCE8E1] dark:border-[#1B332A] flex items-center justify-between bg-[#EEF5F1] dark:bg-[#14271F]">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-2xl bg-emerald-700 flex items-center justify-center text-white shadow-md shadow-emerald-700/20">
                             <MessageSquarePlus className="w-5 h-5" />
@@ -178,7 +178,7 @@ export default function FeedbackModal({ isOpen, onClose, onSuccess, initialCateg
                                         className={`px-3 py-2.5 rounded-2xl border text-xs font-bold flex items-center gap-2 transition-all text-left ${
                                             isSelected 
                                                 ? `${cat.color} ring-2 ring-emerald-500 shadow-sm font-black scale-[1.02]`
-                                                : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 bg-slate-50/50 dark:bg-white/5 text-slate-700 dark:text-slate-300'
+                                                : 'border-[#DCE8E1] dark:border-[#1B332A] hover:border-[#047857]/40 dark:hover:border-[#34D399]/40 bg-[#F6FAF7] dark:bg-[#14271F] text-[#4B6358] dark:text-[#93AFA2]'
                                         }`}
                                     >
                                         <span className="text-base shrink-0">{cat.icon}</span>
@@ -194,7 +194,7 @@ export default function FeedbackModal({ isOpen, onClose, onSuccess, initialCateg
                         <label className="block text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
                             Your Rating
                         </label>
-                        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
+                        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-2 p-3 rounded-2xl bg-[#F6FAF7] dark:bg-[#14271F] border border-[#DCE8E1] dark:border-[#1B332A]">
                             <div className="flex items-center gap-1">
                                 {[1, 2, 3, 4, 5].map((star) => (
                                     <button

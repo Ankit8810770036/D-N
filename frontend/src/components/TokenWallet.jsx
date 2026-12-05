@@ -142,8 +142,8 @@ export function DailyChallengesCard({ date }) {
                                 }
                             }}
                             className={`flex items-center gap-3 p-3.5 rounded-2xl transition-all cursor-pointer group ${ch.done
-                                ? 'bg-emerald-50/70 dark:bg-emerald-900/20 border border-emerald-200/80 dark:border-emerald-800/40 opacity-90'
-                                : 'bg-white dark:bg-[#060E0B]/90 border border-slate-200/70 dark:border-white/10 hover:border-emerald-500/40 hover:shadow-sm hover:scale-[1.01]'
+                                ? 'bg-emerald-50/70 dark:bg-[#11382B]/70 border border-emerald-200/80 dark:border-[#34D399]/35 opacity-90'
+                                : 'bg-white dark:bg-[#0E1B16] border border-slate-200/70 dark:border-[#1B332A] hover:border-emerald-500/40 dark:hover:border-[#34D399]/40 hover:shadow-sm hover:scale-[1.01]'
                                 }`}
                             title={routeInfo.tooltip}
                         >

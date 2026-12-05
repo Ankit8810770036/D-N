@@ -234,6 +234,8 @@ class DietPlannerController extends Controller
             ]);
         }
 
+        ReportController::clearSummaryCache($user->id);
+
         return response()->json(['message' => 'Item added to your meal plan!']);
     }
 
@@ -453,13 +455,23 @@ class DietPlannerController extends Controller
         return $query;
     }
 
+    private function pickRandomFoods($query, int $limit)
+    {
+        $ids = (clone $query)->pluck('id');
+        if ($ids->isEmpty()) {
+            return collect();
+        }
+        $picked = $ids->count() <= $limit ? $ids : $ids->random($limit);
+        return Food::whereIn('id', $picked->all())->get()->shuffle();
+    }
+
     private function pickFoodForSlot($query, array $deficientNutrients, ?\App\Services\MicronutrientService $microService = null)
     {
         if (empty($deficientNutrients) || !$microService) {
-            return $query->inRandomOrder()->first();
+            return $this->pickRandomFoods($query, 1)->first();
         }
 
-        $candidates = $query->inRandomOrder()->limit(6)->get();
+        $candidates = $this->pickRandomFoods($query, 6);
         if ($candidates->isEmpty()) {
             return null;
         }
@@ -489,7 +501,7 @@ class DietPlannerController extends Controller
             ])->filter(fn($f) => !empty($f['food']))->values();
 
             if ($rawFoods->isEmpty()) {
-                $rawFoods = (clone $slotQuery)->inRandomOrder()->limit(3)->get()->map(fn($f, $i) => [
+                $rawFoods = $this->pickRandomFoods($slotQuery, 3)->values()->map(fn($f, $i) => [
                     'food' => $f,
                     'ratio' => 1 / 3,
                     'is_staple' => $i === 0
@@ -508,7 +520,7 @@ class DietPlannerController extends Controller
             ])->filter(fn($f) => !empty($f['food']))->values();
 
             if ($rawFoods->isEmpty()) {
-                $rawFoods = (clone $slotQuery)->inRandomOrder()->limit(2)->get()->map(fn($f, $i) => [
+                $rawFoods = $this->pickRandomFoods($slotQuery, 2)->values()->map(fn($f, $i) => [
                     'food' => $f,
                     'ratio' => 0.5,
                     'is_staple' => $i === 0
@@ -525,7 +537,7 @@ class DietPlannerController extends Controller
             ])->filter(fn($f) => !empty($f['food']))->values();
 
             if ($rawFoods->isEmpty()) {
-                $rawFoods = (clone $slotQuery)->inRandomOrder()->limit(2)->get()->map(fn($f, $i) => [
+                $rawFoods = $this->pickRandomFoods($slotQuery, 2)->values()->map(fn($f, $i) => [
                     'food' => $f,
                     'ratio' => 0.5,
                     'is_staple' => $i === 0
@@ -534,7 +546,7 @@ class DietPlannerController extends Controller
         }
 
         if ($rawFoods->isEmpty()) {
-            $rawFoods = (clone $foodQuery)->inRandomOrder()->limit(2)->get()->map(fn($f, $i) => [
+            $rawFoods = $this->pickRandomFoods($foodQuery, 2)->values()->map(fn($f, $i) => [
                 'food' => $f,
                 'ratio' => 0.5,
                 'is_staple' => $i === 0
@@ -814,10 +826,10 @@ class DietPlannerController extends Controller
         }
 
         $slotQuery = $this->getSlotFoodsQuery($foodQuery, $mealItem->meal_type);
-        $newFood   = $slotQuery->inRandomOrder()->first();
+        $newFood   = $this->pickRandomFoods($slotQuery, 1)->first();
 
         if (!$newFood) {
-            $newFood = $foodQuery->inRandomOrder()->first();
+            $newFood = $this->pickRandomFoods($foodQuery, 1)->first();
         }
 
         if (!$newFood) {
@@ -924,6 +936,8 @@ class DietPlannerController extends Controller
                 \Illuminate\Support\Facades\Log::warning("Token award error on meal consume: " . $e->getMessage());
             }
         }
+
+        ReportController::clearSummaryCache($user->id);
 
         return response()->json([
             'is_consumed'       => $newStatus,
