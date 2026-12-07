@@ -10,15 +10,30 @@ import CelebrationOverlay from '../components/CelebrationOverlay'
 import { DailyChallengesCard } from '../components/TokenWallet'
 import TodayMealSection from '../components/TodayMealSection'
 import { Flame, Calendar, CheckCircle2, Dumbbell } from 'lucide-react'
+import { getLocalTodayStr } from '../utils/mealWindows'
 
 export default function Dashboard() {
     const { user } = useAuth()
     const location = useLocation()
     const [isWizardOpen, setIsWizardOpen] = useState(false)
 
-    // Calculate local today's date correctly (avoiding UTC timezone offset issues)
-    const d = new Date();
-    const localToday = new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+    // Track local today's date reactively so crossing 12:00 AM midnight resets Today's Calories immediately
+    const [localToday, setLocalToday] = useState(() => getLocalTodayStr())
+
+    useEffect(() => {
+        const syncDate = () => {
+            const nextToday = getLocalTodayStr()
+            setLocalToday((prev) => (prev !== nextToday ? nextToday : prev))
+        }
+        const interval = setInterval(syncDate, 30000)
+        window.addEventListener('focus', syncDate)
+        document.addEventListener('visibilitychange', syncDate)
+        return () => {
+            clearInterval(interval)
+            window.removeEventListener('focus', syncDate)
+            document.removeEventListener('visibilitychange', syncDate)
+        }
+    }, [])
 
     // User-scoped localStorage keys to strictly isolate every user's data
     const uid = user?.id
@@ -33,7 +48,16 @@ export default function Dashboard() {
                 const raw = localStorage.getItem(profileCacheKey)
                 if (raw) {
                     const parsed = JSON.parse(raw)
-                    if (parsed?.profile || parsed?.metrics) return parsed
+                    if (parsed?.profile || parsed?.metrics) {
+                        // Never carry yesterday's consumed calories past 12:00 AM midnight
+                        if (parsed._cachedDate && parsed._cachedDate !== localToday && parsed.metrics) {
+                            return {
+                                ...parsed,
+                                metrics: { ...parsed.metrics, calories_consumed: 0 },
+                            }
+                        }
+                        return parsed
+                    }
                 }
             }
             if (user?.profile) {
@@ -50,7 +74,7 @@ export default function Dashboard() {
         } catch {
             return null
         }
-    }, [user, profileCacheKey])
+    }, [user, profileCacheKey, localToday])
 
     const { data: profileData, isLoading: loadingProfile, isError: isProfileError, isSuccess: isProfileSuccess } = useQuery({
         queryKey: ['profile', uid, localToday],
@@ -59,7 +83,7 @@ export default function Dashboard() {
             const res = await api.get(`/profile?date=${localToday}`)
             if (res.data && uid) {
                 try {
-                    if (profileCacheKey) localStorage.setItem(profileCacheKey, JSON.stringify(res.data))
+                    if (profileCacheKey) localStorage.setItem(profileCacheKey, JSON.stringify({ ...res.data, _cachedDate: localToday }))
                     if (onboardingKey) {
                         if (res.data.profile && (res.data.profile.bmi || res.data.profile.height_cm || res.data.profile.age)) {
                             localStorage.setItem(onboardingKey, 'true')
@@ -72,7 +96,8 @@ export default function Dashboard() {
             return res.data
         },
         initialData: cachedProfileData,
-        staleTime: 60 * 1000,
+        initialDataUpdatedAt: cachedProfileData?._cachedDate === localToday ? Date.now() : 0,
+        staleTime: 30 * 1000,
     })
 
     const activeProfileData = profileData || cachedProfileData;
@@ -121,6 +146,22 @@ export default function Dashboard() {
     const loading = loadingProfile || loadingPlan || loadingSummary
     const [celebratingBadges, setCelebratingBadges] = useState([])
     const badges = summary?.badges || []
+
+    const consumedFromPlan = useMemo(() => {
+        if (!plan?.meals) return null
+        let total = 0
+        let hasItems = false
+        for (const slot of ['breakfast', 'lunch', 'snack', 'dinner']) {
+            const items = plan.meals[slot] || []
+            if (items.length > 0) hasItems = true
+            for (const item of items) {
+                if (item.is_consumed) {
+                    total += Number(item.calories || item.food?.calories || item.recipe?.calories || 0)
+                }
+            }
+        }
+        return hasItems ? Math.round(total) : null
+    }, [plan?.meals])
 
     useEffect(() => {
         if (!loading && location.hash === '#daily-challenges') {
@@ -235,7 +276,7 @@ export default function Dashboard() {
     const bmiMarkerPct = getBMIMarkerPct(bmiValue)
 
     const targetCal = profile?.calories_target ? Math.round(profile.calories_target) : 0
-    const consumedCal = Math.round(metrics?.calories_consumed || 0)
+    const consumedCal = consumedFromPlan !== null ? consumedFromPlan : Math.round(metrics?.calories_consumed || 0)
     const remainingCal = targetCal ? Math.max(0, targetCal - consumedCal) : 0
     const caloriePct = targetCal ? Math.min(100, Math.round((consumedCal / targetCal) * 100)) : 0
 

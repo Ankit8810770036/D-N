@@ -108,12 +108,41 @@ const AdminRecipeList = () => {
     if (isLoading) {
         return (
             <div className="space-y-6 animate-pulse pb-20">
-                <div className="page-header">
-                    <div className="h-8 bg-gray-200 dark:bg-white/10 rounded w-56"></div>
-                    <div className="h-4 bg-gray-100 dark:bg-white/5 rounded w-72 mt-3"></div>
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-2">
+                        <div className="h-8 bg-slate-200 dark:bg-white/10 rounded-xl w-64" />
+                        <div className="h-4 bg-slate-100 dark:bg-white/5 rounded w-56" />
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <div className="h-10 bg-slate-200 dark:bg-white/10 rounded-xl w-48" />
+                        <div className="h-10 bg-slate-200 dark:bg-white/10 rounded-xl w-36" />
+                    </div>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                    <div className="h-8 w-28 rounded-xl bg-slate-200 dark:bg-white/10" />
+                    <div className="h-8 w-24 rounded-xl bg-slate-100 dark:bg-white/5" />
+                    <div className="h-8 w-24 rounded-xl bg-slate-100 dark:bg-white/5" />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {[1,2,3].map(i => <div key={i} className="card h-64"></div>)}
+                    {[1, 2, 3, 4, 5, 6].map(i => (
+                        <div key={i} className="card p-0 overflow-hidden">
+                            <div className="h-44 bg-slate-200 dark:bg-white/10 rounded-t-[2rem]" />
+                            <div className="p-5 space-y-4">
+                                <div className="h-5 w-3/4 rounded bg-slate-200 dark:bg-white/10" />
+                                <div className="flex items-center gap-4">
+                                    <div className="h-4 w-20 rounded bg-slate-100 dark:bg-white/5" />
+                                    <div className="h-4 w-24 rounded bg-slate-100 dark:bg-white/5" />
+                                </div>
+                                <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-white/10">
+                                    <div className="flex items-center gap-2">
+                                        <div className="h-8 w-8 rounded-xl bg-slate-200 dark:bg-white/10" />
+                                        <div className="h-8 w-8 rounded-xl bg-slate-100 dark:bg-white/5" />
+                                    </div>
+                                    <div className="h-3 w-8 rounded bg-slate-100 dark:bg-white/5" />
+                                </div>
+                            </div>
+                        </div>
+                    ))}
                 </div>
             </div>
         );

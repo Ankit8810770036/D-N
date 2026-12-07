@@ -115,6 +115,10 @@ export default function Workouts() {
             saveCustomRoutines(updated);
             toast.success('Custom workout updated! ✨');
         } else {
+            if (customRoutines.length >= 15) {
+                toast.error('Maximum 15 custom routines allowed. Delete an older routine first.');
+                return;
+            }
             saveCustomRoutines([routineData, ...customRoutines]);
             toast.success('Custom workout created! 🎉');
         }

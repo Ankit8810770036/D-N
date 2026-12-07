@@ -8,7 +8,6 @@ import {
     ShoppingBag,
     CheckCircle,
     Circle,
-    Printer,
     Copy,
     RefreshCw,
     Calendar,
@@ -221,8 +220,6 @@ const GroceryList = () => {
         setTimeout(() => setCopied(false), 2500);
     };
 
-    const handlePrint = () => window.print();
-
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-[60vh]">
@@ -296,17 +293,6 @@ const GroceryList = () => {
                     >
                         {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                         <span>{copied ? 'Copied!' : 'Copy'}</span>
-                    </button>
-
-                    {/* Print Button */}
-                    <button
-                        onClick={handlePrint}
-                        disabled={groceries.length === 0}
-                        title="Print shopping list"
-                        className="btn-secondary disabled:opacity-40"
-                    >
-                        <Printer className="w-4 h-4" />
-                        <span>Print</span>
                     </button>
 
                     {/* Refresh Button */}

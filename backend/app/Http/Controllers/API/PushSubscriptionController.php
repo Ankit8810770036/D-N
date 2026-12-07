@@ -89,6 +89,17 @@ class PushSubscriptionController extends Controller
         $endpoint = $validated['endpoint'];
         $endpointHash = hash('sha256', $endpoint);
 
+        // Cap stored device subscriptions per user at 10 (prune oldest if needed)
+        $existingCount = PushSubscription::where('user_id', $user->id)
+            ->where('endpoint_hash', '!=', $endpointHash)
+            ->count();
+        if ($existingCount >= 10) {
+            PushSubscription::where('user_id', $user->id)
+                ->orderBy('updated_at', 'asc')
+                ->limit($existingCount - 9)
+                ->delete();
+        }
+
         $subscription = PushSubscription::updateOrCreate(
             ['endpoint_hash' => $endpointHash],
             [
@@ -144,8 +155,9 @@ class PushSubscriptionController extends Controller
         }
 
         $result = $webPush->sendToUser($user, [
-            'title' => 'MetriVita Reminders Active',
+            'title' => '🔔 MetriVita Reminders Active',
             'body' => 'You will now receive Meal, Hydration, and Workout nudges right on this device.',
+            'icon' => '/icons/notif-test.svg',
             'url' => '/profile',
             'tag' => 'metrivita-test-reminder',
         ]);

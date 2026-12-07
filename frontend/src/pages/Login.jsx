@@ -5,6 +5,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getErrorMessage } from '../utils/errors'
 import AuthNavbar from '../components/AuthNavbar'
+import DeveloperBadge from '../components/DeveloperBadge'
 
 export default function Login() {
     const { login } = useAuth()
@@ -137,6 +138,7 @@ export default function Login() {
                             </Link>
                         </p>
                     </div>
+                    <DeveloperBadge className="mt-4" />
                 </div>
             </div>
         </div>

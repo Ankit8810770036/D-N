@@ -168,7 +168,30 @@ export default function AdminFeedbackList() {
             {isLoading ? (
                 <div className="space-y-4 animate-pulse">
                     {[1, 2, 3].map((i) => (
-                        <div key={i} className="card h-32" />
+                        <div key={i} className="card p-5 sm:p-6 space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                                <div className="flex-1 space-y-3">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <div className="h-6 w-28 rounded-xl bg-slate-200 dark:bg-white/10" />
+                                        <div className="h-6 w-24 rounded-xl bg-slate-200 dark:bg-white/10" />
+                                        <div className="h-4 w-32 rounded bg-slate-100 dark:bg-white/5" />
+                                    </div>
+                                    <div className="h-5 w-48 rounded bg-slate-200 dark:bg-white/10" />
+                                    <div className="space-y-2">
+                                        <div className="h-3.5 w-full rounded bg-slate-100 dark:bg-white/5" />
+                                        <div className="h-3.5 w-4/5 rounded bg-slate-100 dark:bg-white/5" />
+                                    </div>
+                                    <div className="flex items-center gap-3 pt-1">
+                                        <div className="h-4 w-28 rounded bg-slate-200 dark:bg-white/10" />
+                                        <div className="h-4 w-40 rounded bg-slate-100 dark:bg-white/5" />
+                                    </div>
+                                </div>
+                                <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100 dark:border-white/10">
+                                    <div className="h-9 w-40 sm:w-36 rounded-xl bg-slate-200 dark:bg-white/10" />
+                                    <div className="h-8 w-8 rounded-xl bg-slate-100 dark:bg-white/5" />
+                                </div>
+                            </div>
+                        </div>
                     ))}
                 </div>
             ) : isError ? (

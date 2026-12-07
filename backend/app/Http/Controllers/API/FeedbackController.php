@@ -24,6 +24,17 @@ class FeedbackController extends Controller
 
         $user = $request->user();
 
+        if ($user) {
+            $recentCount = Feedback::where('user_id', $user->id)
+                ->where('created_at', '>=', now()->subDay())
+                ->count();
+            if ($recentCount >= 5) {
+                return response()->json([
+                    'message' => 'Daily feedback limit reached (max 5 submissions per 24 hours). Please try again later.',
+                ], 429);
+            }
+        }
+
         $feedback = Feedback::create([
             'user_id'     => $user?->id,
             'category'    => $validated['category'],

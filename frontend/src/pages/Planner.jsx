@@ -8,6 +8,7 @@ import { Scan, Lock, Sparkles, Calendar, Zap, RefreshCw, ChevronLeft, ChevronRig
 import { useAuth } from '../context/AuthContext'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { syncMealPlanChange } from '../utils/realtimeSync'
+import { getMealWindowState } from '../utils/mealWindows'
 
 const mealIcons = { breakfast: Sunrise, lunch: Sun, snack: Coffee, dinner: Moon }
 const mealLabels = { breakfast: 'Breakfast', lunch: 'Lunch', snack: 'Snack', dinner: 'Dinner' }
@@ -130,11 +131,12 @@ export default function Planner() {
         }
     }
 
-    async function toggleConsumed(itemId) {
-        if (isPastDate) {
-            toast('Past meal records are locked and read-only.', {
+    async function toggleConsumed(itemId, mealType) {
+        const windowState = getMealWindowState(mealType, date);
+        if (!windowState.allowed) {
+            toast(windowState.reason, {
                 icon: '🔒',
-                id: 'past-lock',
+                id: 'meal-window-lock',
             });
             return;
         }
@@ -203,7 +205,10 @@ export default function Planner() {
                 setShowCustomFoodModal(false)
                 navigate('/subscription')
             } else {
-                toast.error(err.response?.data?.message || 'Failed to add custom food.', { duration: 2000 })
+                const firstErr = err.response?.data?.errors
+                    ? Object.values(err.response.data.errors).flat()[0]
+                    : null
+                toast.error(firstErr || err.response?.data?.message || err.response?.data?.error || 'Failed to add custom food.', { duration: 2500 })
             }
         } finally {
             setLoading(false)
@@ -423,15 +428,34 @@ export default function Planner() {
                     {['breakfast', 'lunch', 'snack', 'dinner'].map(type => {
                         const items = plan.meals[type] ?? []
                         const totalCalories = items.reduce((s, i) => s + Number(i.calories), 0)
+                        const windowState = getMealWindowState(type, date)
+                        const isLocked = !windowState.allowed
                         return (
                             <div key={type} className="card flex flex-col justify-between hover:border-emerald-300/60 dark:hover:border-emerald-500/40 transition-all shadow-sm">
                                 <div>
                                     <div className="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-100 dark:border-white/10">
-                                        <div className="flex items-center gap-2.5">
+                                        <div className="flex items-center gap-2.5 min-w-0">
                                             <span className="p-2 rounded-lg bg-slate-100 dark:bg-white/5 border border-transparent dark:border-white/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                                                 {(() => { const MealIcon = mealIcons[type] || Sun; return <MealIcon className="w-5 h-5" /> })()}
                                             </span>
-                                            <h3 className="font-bold text-slate-900 dark:text-white leading-tight">{mealLabels[type]}</h3>
+                                            <div className="min-w-0">
+                                                <h3 className="font-bold text-slate-900 dark:text-white leading-tight">{mealLabels[type]}</h3>
+                                                <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                                    {windowState.windowText && (
+                                                        <span className="text-[11px] font-medium text-slate-400 dark:text-slate-400">
+                                                            {windowState.windowText}
+                                                        </span>
+                                                    )}
+                                                    <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                                                        isLocked
+                                                            ? 'bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400'
+                                                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                                    }`}>
+                                                        {isLocked && <Lock className="w-2.5 h-2.5" />}
+                                                        {windowState.badge}
+                                                    </span>
+                                                </div>
+                                            </div>
                                         </div>
                                         {items.length > 0 && (
                                             <span className="badge badge-green text-xs font-bold shrink-0">
@@ -446,14 +470,8 @@ export default function Planner() {
                                                 return (
                                                     <div
                                                         key={item.id || idx}
-                                                        onClick={() => {
-                                                            if (isPastDate) {
-                                                                toast('Past meal records are locked and read-only.', { icon: '🔒', id: 'past-lock' });
-                                                            } else {
-                                                                toggleConsumed(item.id);
-                                                            }
-                                                        }}
-                                                        className={`flex items-center justify-between p-3 rounded-xl group transition-all border select-none ${isPastDate ? 'cursor-default' : 'cursor-pointer hover:shadow-sm'
+                                                        onClick={() => toggleConsumed(item.id, type)}
+                                                        className={`flex items-center justify-between p-3 rounded-xl group transition-all border select-none ${isLocked ? 'cursor-default opacity-85' : 'cursor-pointer hover:shadow-sm'
                                                             } ${isConsumed
                                                                 ? 'bg-emerald-50/90 border-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-700/60 shadow-xs'
                                                                 : 'bg-slate-50/80 border-slate-200/60 hover:border-emerald-300 dark:bg-white/5 dark:border-white/10 dark:hover:border-white/20'
@@ -462,18 +480,14 @@ export default function Planner() {
                                                         <div className="flex items-center gap-3 flex-1 min-w-0">
                                                             <button
                                                                 type="button"
-                                                                disabled={isPastDate}
+                                                                disabled={isLocked}
                                                                 onClick={(e) => {
                                                                     e.stopPropagation();
-                                                                    if (isPastDate) {
-                                                                        toast('Past meal records are locked and read-only.', { icon: '🔒', id: 'past-lock' });
-                                                                    } else {
-                                                                        toggleConsumed(item.id);
-                                                                    }
+                                                                    toggleConsumed(item.id, type);
                                                                 }}
                                                                 aria-checked={isConsumed}
                                                                 role="checkbox"
-                                                                className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all shrink-0 border ${isPastDate
+                                                                className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all shrink-0 border ${isLocked
                                                                     ? isConsumed
                                                                         ? 'bg-emerald-600/80 border-emerald-600/80 text-white cursor-not-allowed'
                                                                         : 'border-slate-300/60 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-slate-400 cursor-not-allowed'
@@ -481,7 +495,7 @@ export default function Planner() {
                                                                         ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs shadow-emerald-700/30'
                                                                         : 'border-slate-300 dark:border-white/20 bg-white dark:bg-white/5 hover:border-emerald-500'
                                                                     }`}
-                                                                title={isPastDate ? 'Past date — read-only history' : (isConsumed ? 'Mark as not consumed' : 'Mark as consumed')}
+                                                                title={isLocked ? windowState.reason : (isConsumed ? 'Mark as not consumed' : 'Mark as consumed')}
                                                             >
                                                                 {isConsumed ? (
                                                                     <Check className="w-4 h-4 stroke-[3] text-white" />

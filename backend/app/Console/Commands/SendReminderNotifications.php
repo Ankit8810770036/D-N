@@ -72,9 +72,16 @@ class SendReminderNotifications extends Command
 
                             if (!$alreadyConsumed) {
                                 $label = ucfirst($slot);
+                                $slotEmoji = match ($slot) {
+                                    'breakfast' => '🌅',
+                                    'lunch'     => '☀️',
+                                    'dinner'    => '🌙',
+                                    default     => '🍽️',
+                                };
                                 SendPushNotificationJob::dispatch($user->id, [
-                                    'title' => "{$label} Reminder",
+                                    'title' => "{$slotEmoji} {$label} Reminder",
                                     'body' => "Time for your {$slot} window! Check your meal plan and log your meal.",
+                                    'icon' => "/icons/notif-{$slot}.svg",
                                     'url' => '/planner',
                                     'tag' => "metrivita-meal-{$slot}",
                                 ]);
@@ -98,8 +105,9 @@ class SendReminderNotifications extends Command
 
                         if ($enoughTimePassed && $waterToday < 2.5) {
                             SendPushNotificationJob::dispatch($user->id, [
-                                'title' => 'Hydration Nudge',
+                                'title' => '💧 Hydration Nudge',
                                 'body' => sprintf('You have logged %.1fL today. Drink a glass of water to stay on track!', $waterToday),
+                                'icon' => '/icons/notif-hydration.svg',
                                 'url' => '/progress',
                                 'tag' => 'metrivita-hydration',
                             ]);
@@ -116,8 +124,9 @@ class SendReminderNotifications extends Command
                             $workoutDone = (bool) ($todayLog->workout_done ?? false);
                             if (!$workoutDone) {
                                 SendPushNotificationJob::dispatch($user->id, [
-                                    'title' => 'Workout Check-In',
+                                    'title' => '🏋️ Workout Check-In',
                                     'body' => 'Ready for your daily movement? Complete a quick routine and earn +15 HealthCoins!',
+                                    'icon' => '/icons/notif-workout.svg',
                                     'url' => '/workouts',
                                     'tag' => 'metrivita-workout',
                                 ]);

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { syncMealPlanChange } from '../utils/realtimeSync'
+import { getMealWindowState } from '../utils/mealWindows'
 import { Clock, UtensilsCrossed, ChevronRight, ArrowRight, Zap, Flame, Sparkles, Check, CheckCircle2, Sunrise, Sun, Coffee, Moon } from 'lucide-react'
 
 const MEAL_SCHEDULE = {
@@ -28,7 +29,7 @@ const MEAL_SCHEDULE = {
     dinner: {
         label: 'Dinner',
         Icon: Moon,
-        timeWindow: '7:30 PM – 5:00 AM',
+        timeWindow: '7:30 PM – 11:59 PM',
         tagline: 'Nutritious dinner to end your day',
     },
 }
@@ -58,6 +59,11 @@ export default function TodayMealSection({ plan, localToday, profile }) {
     const liveActiveKey = useMemo(() => getActiveMealKey(), [currentTime])
     const currentViewKey = selectedSlot || liveActiveKey
     const activeMeal = MEAL_SCHEDULE[currentViewKey] || MEAL_SCHEDULE.breakfast
+    const windowState = useMemo(
+        () => getMealWindowState(currentViewKey, localToday, currentTime),
+        [currentViewKey, localToday, currentTime]
+    )
+    const isSlotLocked = !windowState.allowed
     const items = plan?.meals?.[currentViewKey] ?? []
 
     // Calculate calories & eaten stats for the current active meal
@@ -91,6 +97,7 @@ export default function TodayMealSection({ plan, localToday, profile }) {
             const previousProfiles = queryClient.getQueriesData({ queryKey: ['profile'] })
 
             let calorieDelta = 0
+            let deltaCaptured = false
 
             queryClient.setQueriesData({ queryKey: ['mealPlan'] }, (old) => {
                 if (!old || !old.meals) return old
@@ -99,8 +106,11 @@ export default function TodayMealSection({ plan, localToday, profile }) {
                     newMeals[slot] = old.meals[slot].map((item) => {
                         if (String(item.id) === String(itemId)) {
                             const nextConsumed = !item.is_consumed
-                            const cal = Number(item.calories || item.food?.calories || item.recipe?.calories || 0)
-                            calorieDelta = nextConsumed ? cal : -cal
+                            if (!deltaCaptured) {
+                                const cal = Number(item.calories || item.food?.calories || item.recipe?.calories || 0)
+                                calorieDelta = nextConsumed ? cal : -cal
+                                deltaCaptured = true
+                            }
                             return { ...item, is_consumed: nextConsumed }
                         }
                         return item
@@ -303,16 +313,27 @@ export default function TodayMealSection({ plan, localToday, profile }) {
                         return (
                             <div
                                 key={item.id || idx}
-                                onClick={() => item.id && toggleMutation.mutate(item.id)}
+                                onClick={() => {
+                                    if (!item.id) return
+                                    if (isSlotLocked) {
+                                        toast(windowState.reason, { icon: '🔒', id: 'meal-window-lock' })
+                                        return
+                                    }
+                                    toggleMutation.mutate(item.id)
+                                }}
                                 role="button"
                                 tabIndex={0}
                                 onKeyDown={(e) => {
                                     if ((e.key === 'Enter' || e.key === ' ') && item.id) {
                                         e.preventDefault()
+                                        if (isSlotLocked) {
+                                            toast(windowState.reason, { icon: '🔒', id: 'meal-window-lock' })
+                                            return
+                                        }
                                         toggleMutation.mutate(item.id)
                                     }
                                 }}
-                                className={`min-h-[48px] flex items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 rounded-xl border transition-colors duration-150 cursor-pointer ${isConsumed
+                                className={`min-h-[48px] flex items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-4 py-3 rounded-xl border transition-colors duration-150 ${isSlotLocked ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'} ${isConsumed
                                     ? 'bg-[#DDF5E8]/60 border-[#047857]/30 dark:bg-[#11382B]/70 dark:border-[#34D399]/35'
                                     : 'bg-[#EEF5F1] border-[#DCE8E1] dark:bg-[#14271F] dark:border-[#1B332A] hover:border-[#047857]/40 dark:hover:border-[#34D399]/40'
                                     }`}

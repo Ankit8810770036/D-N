@@ -85,31 +85,11 @@ class DietPlannerController extends Controller
         elseif ($pref === 'keto') $foodQuery->where('carbs', '<', 10);
         elseif ($pref === 'paleo') $foodQuery->whereNotIn('category', ['processed', 'junk', 'fast-food']);
 
-        $diseases = $profile->diseases ?? [];
-        if (in_array('diabetes', $diseases)) {
-            $foodQuery->where(function ($q) {
-                $q->whereNull('glycemic_index')->orWhere('glycemic_index', '<=', 55);
-            });
-        }
-        if (in_array('hypertension', $diseases)) {
-            $foodQuery->where('is_low_sodium', true);
-        }
-        if (in_array('thyroid', $diseases)) {
-            $foodQuery->where('is_thyroid_friendly', true);
-        }
-        if (in_array('heart_disease', $diseases)) {
-            $foodQuery->where('is_heart_friendly', true);
-        }
-        if (in_array('pcod', $diseases)) {
-            $foodQuery->where('is_pcod_friendly', true);
-        }
-
-        $allergies = $profile->allergies ?? [];
-        foreach ($allergies as $allergy) {
-            $foodQuery->where(function ($q) use ($allergy) {
-                $q->whereNull('allergens')->orWhereJsonDoesntContain('allergens', $allergy);
-            });
-        }
+        app(\App\Services\HealthGuidanceService::class)->applyMedicalAndAllergyFilters(
+            $foodQuery,
+            $profile->diseases ?? [],
+            $profile->allergies ?? []
+        );
 
         if (!$foodQuery->exists()) {
             return response()->json(['message' => 'No foods found matching your dietary preferences.'], 422);
@@ -187,6 +167,12 @@ class DietPlannerController extends Controller
                 'protein_target' => 0, 'carbs_target' => 0, 'fat_target' => 0, 'water_intake_liters' => 0
             ]
         );
+
+        if ($plan->mealItems()->count() >= 25) {
+            return response()->json([
+                'message' => 'Daily meal plan limit reached (max 25 items per day).',
+            ], 422);
+        }
 
         $mealType = $request->input('meal_type', 'breakfast');
 
@@ -799,31 +785,11 @@ class DietPlannerController extends Controller
             $foodQuery->where('is_jain', true);
         }
 
-        $diseases = $profile->diseases ?? [];
-        if (in_array('diabetes', $diseases)) {
-            $foodQuery->where(function ($q) {
-                $q->whereNull('glycemic_index')->orWhere('glycemic_index', '<=', 55);
-            });
-        }
-        if (in_array('hypertension', $diseases)) {
-            $foodQuery->where('is_low_sodium', true);
-        }
-        if (in_array('thyroid', $diseases)) {
-            $foodQuery->where('is_thyroid_friendly', true);
-        }
-        if (in_array('heart_disease', $diseases)) {
-            $foodQuery->where('is_heart_friendly', true);
-        }
-        if (in_array('pcod', $diseases)) {
-            $foodQuery->where('is_pcod_friendly', true);
-        }
-
-        $allergies = $profile->allergies ?? [];
-        foreach ($allergies as $allergy) {
-            $foodQuery->where(function ($q) use ($allergy) {
-                $q->whereNull('allergens')->orWhereJsonDoesntContain('allergens', $allergy);
-            });
-        }
+        app(\App\Services\HealthGuidanceService::class)->applyMedicalAndAllergyFilters(
+            $foodQuery,
+            $profile->diseases ?? [],
+            $profile->allergies ?? []
+        );
 
         $slotQuery = $this->getSlotFoodsQuery($foodQuery, $mealItem->meal_type);
         $newFood   = $this->pickRandomFoods($slotQuery, 1)->first();
@@ -873,12 +839,39 @@ class DietPlannerController extends Controller
             ? $mealPlan->date->toDateString() 
             : substr((string)$mealPlan->date, 0, 10);
 
-        $today = Carbon::now('Asia/Kolkata')->toDateString();
+        $nowIst = Carbon::now('Asia/Kolkata');
+        $today = $nowIst->toDateString();
         if ($planDate < $today) {
             return response()->json([
                 'message' => 'Past meals cannot be modified. Past meal records are preserved as read-only history.',
                 'is_consumed' => (bool) $mealItem->is_consumed,
             ], 422);
+        }
+
+        if ($planDate > $today) {
+            return response()->json([
+                'message' => 'Future meals cannot be logged yet. Wait until the scheduled day and meal window.',
+                'is_consumed' => (bool) $mealItem->is_consumed,
+            ], 422);
+        }
+
+        $mealWindows = [
+            'breakfast' => ['start' => 5 * 60,        'end' => 11 * 60 + 30, 'label' => 'Breakfast',     'window' => '05:00 AM – 11:30 AM'],
+            'lunch'     => ['start' => 11 * 60 + 30,  'end' => 16 * 60 + 30, 'label' => 'Lunch',         'window' => '11:30 AM – 04:30 PM'],
+            'snack'     => ['start' => 16 * 60 + 30,  'end' => 19 * 60 + 30, 'label' => 'Evening Snack', 'window' => '04:30 PM – 07:30 PM'],
+            'dinner'    => ['start' => 19 * 60 + 30,  'end' => 24 * 60,      'label' => 'Dinner',        'window' => '07:30 PM – 11:59 PM'],
+        ];
+
+        $slot = strtolower((string) $mealItem->meal_type);
+        if (isset($mealWindows[$slot])) {
+            $nowMinutes = ($nowIst->hour * 60) + $nowIst->minute;
+            $win = $mealWindows[$slot];
+            if ($nowMinutes < $win['start'] || $nowMinutes >= $win['end']) {
+                return response()->json([
+                    'message' => "{$win['label']} can only be ticked or unticked during its meal window ({$win['window']} IST).",
+                    'is_consumed' => (bool) $mealItem->is_consumed,
+                ], 422);
+            }
         }
 
         // Toggle consumption status

@@ -253,17 +253,23 @@ class AuthController extends Controller
     {
         $request->validate(['email' => 'required|email']);
 
-        // Tell Laravel's Password broker to generate a token and send the email.
-        // The reset link will point to FRONTEND_URL/reset-password?token=...&email=...
-        $status = Password::broker()->sendResetLink(
-            $request->only('email'),
-            function (User $user, string $token) {
-                $frontendUrl = config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173'));
-                $url = $frontendUrl . '/reset-password?token=' . $token . '&email=' . urlencode($user->email);
-                $user->sendPasswordResetNotification($token);
-                // Override notification URL (custom mailer needed for full override — this sends default)
+        $rawFrontend = (string) config('app.frontend_url', 'http://localhost:5173');
+        $frontendUrl = rtrim(trim(explode(',', $rawFrontend)[0] ?: 'http://localhost:5173'), '/');
+
+        \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(
+            function (object $notifiable, string $token) use ($frontendUrl) {
+                return $frontendUrl . '/reset-password?token=' . urlencode($token) . '&email=' . urlencode($notifiable->getEmailForPasswordReset());
             }
         );
+
+        try {
+            Password::broker()->sendResetLink($request->only('email'));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Forgot password email failed: ' . $e->getMessage());
+            return response()->json([
+                'message' => 'Unable to send reset email right now. Please verify mail configuration or try again shortly.',
+            ], 500);
+        }
 
         // Always return the same message to prevent email enumeration attacks
         return response()->json([

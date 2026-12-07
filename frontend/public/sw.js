@@ -1,4 +1,4 @@
-const CACHE_NAME = 'metrivita-v4';
+const CACHE_NAME = 'metrivita-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -115,7 +115,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/icon-192.svg',
+      icon: data.icon || '/icon-192.svg',
       badge: '/favicon.svg',
       tag: data.tag || 'metrivita-reminder',
       renotify: true,

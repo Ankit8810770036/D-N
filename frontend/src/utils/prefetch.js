@@ -1,22 +1,18 @@
 import api from '../services/api';
+import { getLocalTodayStr } from './mealWindows';
 
 /**
- * Helper to get local date string YYYY-MM-DD
- */
-function getLocalToday() {
-    return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0];
-}
-
-/**
- * Prefetch handler for TanStack Query based on target route
+ * Prefetch handler for TanStack Query based on target route.
+ * Keys match the exact queryKey shapes used by each page component.
  * @param {string} to Target route URL
- * @param {import('@tanstack/react-query').QueryClient} queryClient 
+ * @param {import('@tanstack/react-query').QueryClient} queryClient
  * @param {object} [user] Current logged in user object
  */
 export function prefetchRoute(to, queryClient, user = null) {
     if (!queryClient) return;
 
-    const today = getLocalToday();
+    const uid = user?.id;
+    const today = getLocalTodayStr();
     const cleanPath = (to || '').split('?')[0].toLowerCase();
 
     try {
@@ -24,7 +20,7 @@ export function prefetchRoute(to, queryClient, user = null) {
             case '/cookbook':
             case '/recipes':
                 queryClient.prefetchQuery({
-                    queryKey: ['recipes', user?.id],
+                    queryKey: ['recipes', uid],
                     queryFn: async () => {
                         const response = await api.get('/recipes');
                         return response.data;
@@ -40,7 +36,7 @@ export function prefetchRoute(to, queryClient, user = null) {
                         const res = await api.get(`/meal-plan?date=${today}`);
                         return res.data;
                     },
-                    staleTime: 5 * 60 * 1000,
+                    staleTime: 60 * 1000,
                 });
                 queryClient.prefetchQuery({
                     queryKey: ['profile'],
@@ -48,7 +44,7 @@ export function prefetchRoute(to, queryClient, user = null) {
                         const res = await api.get('/profile');
                         return res.data?.data || res.data;
                     },
-                    staleTime: 5 * 60 * 1000,
+                    staleTime: 60 * 1000,
                 });
                 break;
 
@@ -60,66 +56,104 @@ export function prefetchRoute(to, queryClient, user = null) {
                         const response = await api.get(`/grocery-list?date=${today}`);
                         return response.data;
                     },
-                    staleTime: 5 * 60 * 1000,
+                    staleTime: 60 * 1000,
                 });
                 break;
 
             case '/profile':
+                if (!uid) break;
                 queryClient.prefetchQuery({
-                    queryKey: ['profile'],
+                    queryKey: ['profile', uid],
                     queryFn: async () => {
-                        const { data } = await api.get('/profile');
+                        const { data } = await api.get(`/profile?date=${today}`);
                         return data;
                     },
-                    staleTime: 5 * 60 * 1000,
+                    staleTime: 60 * 1000,
                 });
                 queryClient.prefetchQuery({
-                    queryKey: ['summary'],
+                    queryKey: ['summary', uid],
                     queryFn: async () => {
-                        const { data } = await api.get('/report/summary');
+                        const { data } = await api.get(`/report/summary?date=${today}`);
                         return data;
                     },
-                    staleTime: 5 * 60 * 1000,
+                    staleTime: 30 * 1000,
                 });
                 break;
 
             case '/dashboard':
+                if (!uid) break;
                 queryClient.prefetchQuery({
-                    queryKey: ['profile', today],
+                    queryKey: ['profile', uid, today],
                     queryFn: async () => {
                         const res = await api.get(`/profile?date=${today}`);
                         return res.data;
                     },
-                    staleTime: 5 * 60 * 1000,
+                    staleTime: 30 * 1000,
                 });
                 queryClient.prefetchQuery({
-                    queryKey: ['mealPlan', today],
+                    queryKey: ['mealPlan', uid, today],
                     queryFn: async () => {
                         const res = await api.get(`/meal-plan?date=${today}`);
                         return res.data;
                     },
-                    staleTime: 5 * 60 * 1000,
+                    staleTime: 30 * 1000,
                 });
                 queryClient.prefetchQuery({
-                    queryKey: ['summary'],
+                    queryKey: ['summary', uid],
                     queryFn: async () => {
-                        const res = await api.get('/report/summary');
+                        const res = await api.get(`/report/summary?date=${today}`);
                         return res.data;
                     },
-                    staleTime: 5 * 60 * 1000,
+                    staleTime: 30 * 1000,
+                });
+                break;
+
+            case '/progress':
+                if (!uid) break;
+                queryClient.prefetchQuery({
+                    queryKey: ['analytics', uid],
+                    queryFn: async () => {
+                        const res = await api.get('/analytics');
+                        return res.data;
+                    },
+                    staleTime: 60 * 1000,
+                });
+                break;
+
+            case '/workouts':
+                if (!uid) break;
+                queryClient.prefetchQuery({
+                    queryKey: ['summary', uid],
+                    queryFn: async () => {
+                        const res = await api.get(`/report/summary?date=${today}`);
+                        return res.data;
+                    },
+                    staleTime: 30 * 1000,
                 });
                 break;
 
             case '/admin':
+                if (user?.role === 'admin') {
+                    queryClient.prefetchQuery({
+                        queryKey: ['adminStats'],
+                        queryFn: async () => {
+                            const res = await api.get('/admin/stats');
+                            return res.data;
+                        },
+                        staleTime: 60 * 1000,
+                    });
+                }
+                break;
+
             case '/admin/foods':
                 if (user?.role === 'admin') {
                     queryClient.prefetchQuery({
-                        queryKey: ['adminFoods'],
+                        queryKey: ['adminFoods', 1, ''],
                         queryFn: async () => {
-                            const response = await api.get('/foods?all=true');
+                            const response = await api.get('/foods?page=1&per_page=20');
                             return response.data;
                         },
-                        staleTime: 30 * 60 * 1000,
+                        staleTime: 60 * 1000,
                     });
                 }
                 break;

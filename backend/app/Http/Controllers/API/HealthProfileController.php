@@ -35,9 +35,9 @@ class HealthProfileController extends Controller
                 : null;
         }
 
-        $date = $request->input('date', now()->toDateString());
+        $date = $request->input('date', now('Asia/Kolkata')->toDateString());
         $todayLog = \App\Models\ProgressLog::where('user_id', $user->id)
-            ->where('date', $date)
+            ->whereDate('date', $date)
             ->first();
             
         $extra['calories_consumed'] = $todayLog ? $todayLog->calories_consumed : 0;
@@ -67,8 +67,10 @@ class HealthProfileController extends Controller
             'weekly_pace'         => 'nullable|in:0.25,0.5,0.75',
             'activity_level'      => 'required|in:sedentary,light,moderate,active,very_active',
             'sleep_hours'         => 'nullable|numeric|min:0|max:24',
-            'diseases'            => 'nullable|array',
-            'allergies'           => 'nullable|array',
+            'diseases'            => 'nullable|array|max:15',
+            'diseases.*'          => 'string|min:2|max:60',
+            'allergies'           => 'nullable|array|max:15',
+            'allergies.*'         => 'string|min:2|max:60',
             'disliked_foods'      => 'nullable|array',
             'food_preference'     => 'required|in:veg,non-veg,vegan,jain,keto,paleo',
             'meals_per_day'       => 'nullable|integer|in:3,4',
@@ -102,6 +104,10 @@ class HealthProfileController extends Controller
             $validated['gender'],
             $validated['weekly_pace'] ?? '0.5'
         );
+
+        $guidanceService = app(\App\Services\HealthGuidanceService::class);
+        $validated['diseases'] = $guidanceService->normalizeList($validated['diseases'] ?? []);
+        $validated['allergies'] = $guidanceService->normalizeList($validated['allergies'] ?? []);
 
         $profile->update(array_merge($validated, [
             'bmi'             => $bmi,

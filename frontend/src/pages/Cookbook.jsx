@@ -21,7 +21,6 @@ const Cookbook = () => {
     const queryClient = useQueryClient();
     const [activeMode, setActiveMode] = useState('cookbook'); // 'cookbook' | 'kitchen'
     const [searchTerm, setSearchTerm] = useState('');
-    const [filterType, setFilterType] = useState('all');
     const debouncedSearch = useDebounce(searchTerm, 250);
 
     // Kitchen Finder state
@@ -44,10 +43,8 @@ const Cookbook = () => {
     });
 
     const filteredRecipes = recipes?.filter(recipe => {
-        const matchesSearch = recipe.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+        return recipe.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
             recipe.description?.toLowerCase().includes(debouncedSearch.toLowerCase());
-        const matchesType = filterType === 'all' || (filterType === 'premium' ? recipe.is_premium : !recipe.is_premium);
-        return matchesSearch && matchesType;
     });
 
     const toggleIngredient = (ing) => {
@@ -153,7 +150,7 @@ const Cookbook = () => {
             {/* Aligned Toolbar: Search, Category Filter & Mode Switcher */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 w-full">
                 {activeMode === 'cookbook' ? (
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1 min-w-0">
+                    <div className="flex-1 min-w-0">
                         <div className="relative flex-1 lg:max-w-md min-w-0">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/30 w-4 h-4" />
                             <input
@@ -164,15 +161,6 @@ const Cookbook = () => {
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
                         </div>
-                        <select
-                            value={filterType}
-                            onChange={(e) => setFilterType(e.target.value)}
-                            className="select-field h-11 py-0 text-xs sm:text-sm font-bold w-full sm:w-44 shrink-0"
-                        >
-                            <option value="all">All Recipes</option>
-                            <option value="free">Standard</option>
-                            <option value="premium">Premium</option>
-                        </select>
                     </div>
                 ) : (
                     <div className="hidden lg:block" />

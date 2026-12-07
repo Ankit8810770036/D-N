@@ -5,6 +5,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getErrorMessage } from '../utils/errors'
 import AuthNavbar from '../components/AuthNavbar'
+import DeveloperBadge from '../components/DeveloperBadge'
 
 const foodPrefs = ['veg', 'non-veg', 'vegan', 'jain']
 const goals = ['lose', 'maintain', 'gain']
@@ -252,6 +253,7 @@ export default function Register() {
                             <Link to="/login" className="text-emerald-600 dark:text-green-400 font-bold hover:text-emerald-700 dark:hover:text-green-300 transition-colors">Sign in</Link>
                         </p>
                     </div>
+                    <DeveloperBadge className="mt-4" />
                 </div>
             </div>
         </div>

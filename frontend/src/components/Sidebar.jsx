@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { prefetchRoute } from '../utils/prefetch'
 import { TokenWalletSidebar } from './TokenWallet'
+import DeveloperBadge from './DeveloperBadge'
 import {
     X,
     Leaf,
@@ -176,6 +177,7 @@ export default function Sidebar({ isOpen, onClose }) {
                         </div>
                     </div>
                 </NavLink>
+                <DeveloperBadge variant="sidebar" />
             </div>
         </aside>
     )

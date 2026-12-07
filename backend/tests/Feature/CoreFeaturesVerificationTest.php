@@ -96,11 +96,22 @@ class CoreFeaturesVerificationTest extends TestCase
             'is_consumed'  => false,
         ]);
 
-        $mark = $this->actingAs($user, 'sanctum')->putJson("/api/meal-item/{$item->id}/consume");
-        $mark->assertOk()->assertJson(['is_consumed' => true]);
+        $nowIst = now('Asia/Kolkata');
+        \Carbon\Carbon::setTestNow($nowIst->copy()->setTime(8, 30));
+        try {
+            $mark = $this->actingAs($user, 'sanctum')->putJson("/api/meal-item/{$item->id}/consume");
+            $mark->assertOk()->assertJson(['is_consumed' => true]);
 
-        $unmark = $this->actingAs($user, 'sanctum')->putJson("/api/meal-item/{$item->id}/consume");
-        $unmark->assertOk()->assertJson(['is_consumed' => false]);
+            $unmark = $this->actingAs($user, 'sanctum')->putJson("/api/meal-item/{$item->id}/consume");
+            $unmark->assertOk()->assertJson(['is_consumed' => false]);
+
+            // Outside breakfast window (e.g. 12:00 PM IST) must be locked
+            \Carbon\Carbon::setTestNow($nowIst->copy()->setTime(12, 0));
+            $locked = $this->actingAs($user, 'sanctum')->putJson("/api/meal-item/{$item->id}/consume");
+            $locked->assertStatus(422)->assertJson(['is_consumed' => false]);
+        } finally {
+            \Carbon\Carbon::setTestNow();
+        }
     }
 
     public function test_achievements_awarded_and_celebrated_only_once_per_user(): void

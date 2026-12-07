@@ -124,8 +124,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/push/test',             [PushSubscriptionController::class, 'sendTest'])->middleware('throttle:5,1');
 
     // Diet Planner
-    Route::post('/generate-plan',           [DietPlannerController::class, 'generatePlan']);
-    Route::post('/generate-ai-weekly-plan', [DietPlannerController::class, 'generateAiWeeklyPlan']);
+    Route::post('/generate-plan',           [DietPlannerController::class, 'generatePlan'])->middleware('throttle:20,1');
+    Route::post('/generate-ai-weekly-plan', [DietPlannerController::class, 'generateAiWeeklyPlan'])->middleware('throttle:5,1');
     Route::get ('/meal-plan',               [DietPlannerController::class, 'getMealPlan']);
     Route::get ('/grocery-list',   [DietPlannerController::class, 'getGroceryList']);
     Route::get ('/grocery-list/pdf', [ReportController::class, 'downloadGroceryPDF']);
@@ -145,10 +145,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Chatbot
     Route::post('/chat',          [ChatbotController::class, 'ask'])->middleware('throttle:30,1');
-    Route::post('/chat/log-food', [ChatbotController::class, 'logFood']);
+    Route::post('/chat/log-food', [ChatbotController::class, 'logFood'])->middleware('throttle:20,1');
 
     // Foods & Custom Foods
-    Route::post('/foods',          [FoodController::class, 'store']);
+    Route::post('/foods',          [FoodController::class, 'store'])->middleware('throttle:15,1');
 
     // Reports
     Route::get('/report/pdf',      [ReportController::class, 'downloadPDF']);
@@ -164,7 +164,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('recipes', \App\Http\Controllers\API\RecipeController::class);
 
     // Feedback
-    Route::post('/feedback', [FeedbackController::class, 'store']);
+    Route::post('/feedback', [FeedbackController::class, 'store'])->middleware('throttle:5,1');
 
     // Admin-only Data Management
     Route::middleware('can:admin')->group(function () {

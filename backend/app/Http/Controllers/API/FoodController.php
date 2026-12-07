@@ -68,21 +68,30 @@ class FoodController extends Controller
             ], 403);
         }
 
+        if (!$user->isAdmin()) {
+            $customFoodCount = Food::where('user_id', $user->id)->count();
+            if ($customFoodCount >= 50) {
+                return response()->json([
+                    'message' => 'Custom food limit reached (max 50 items per account). Please delete an existing item first.',
+                ], 422);
+            }
+        }
+
         $validated = $request->validate([
             'name'         => 'required|string|max:255',
-            'category'     => 'nullable|string',
-            'calories'     => 'required|numeric|min:0',
-            'protein'      => 'required|numeric|min:0',
-            'carbs'        => 'required|numeric|min:0',
-            'fat'          => 'required|numeric|min:0',
-            'fiber'        => 'nullable|numeric|min:0',
-            'vitamins'     => 'nullable|array',
-            'serving_size' => 'nullable|numeric',
-            'serving_unit' => 'nullable|string',
+            'category'     => 'nullable|string|max:60',
+            'calories'     => 'required|numeric|min:0|max:5000',
+            'protein'      => 'required|numeric|min:0|max:1000',
+            'carbs'        => 'required|numeric|min:0|max:1000',
+            'fat'          => 'required|numeric|min:0|max:1000',
+            'fiber'        => 'nullable|numeric|min:0|max:500',
+            'vitamins'     => 'nullable|array|max:20',
+            'serving_size' => 'nullable|numeric|min:0.1|max:5000',
+            'serving_unit' => 'nullable|string|max:30',
             'is_veg'       => 'boolean',
             'is_vegan'     => 'boolean',
             'is_jain'      => 'boolean',
-            'glycemic_index'=> 'nullable|numeric',
+            'glycemic_index'=> 'nullable|numeric|min:0|max:150',
         ]);
 
         $validated['category']     = $validated['category'] ?? 'custom';

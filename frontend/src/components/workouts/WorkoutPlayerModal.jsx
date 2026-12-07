@@ -17,7 +17,9 @@ import {
     speakCoachCue,
     stopCoachSpeech,
     parseSeconds,
-    formatClock
+    formatClock,
+    getCoachVoiceGender,
+    setCoachVoiceGender
 } from './workoutData';
 export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLogging, onViewLogs }) {
     useBodyScrollLock(true);
@@ -41,6 +43,7 @@ export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLog
     const [isPaused, setIsPaused] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
     const [isVoiceCoach, setIsVoiceCoach] = useState(true);
+    const [voiceGender, setVoiceGender] = useState(() => getCoachVoiceGender());
     const [imgErrors, setImgErrors] = useState({});
     const hasCompletedRef = useRef(false);
     const onCompleteRef = useRef(onComplete);
@@ -56,11 +59,11 @@ export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLog
         if (!isMuted) {
             playTimerBeep(880, 0.4, 'triangle');
             if (isVoiceCoach) {
-                speakCoachCue('Workout complete! Great job today.');
+                speakCoachCue('Workout complete! Great job today.', 1.05, voiceGender);
             }
         }
         onCompleteRef.current?.(routine);
-    }, [isMuted, isVoiceCoach, routine]);
+    }, [isMuted, isVoiceCoach, voiceGender, routine]);
 
     useEffect(() => {
         return () => stopCoachSpeech();
@@ -97,7 +100,7 @@ export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLog
         if (!isMuted) {
             playTimerBeep(580, 0.15, 'sine');
             if (isVoiceCoach) {
-                speakCoachCue(`Next up: ${targetEx?.name}. ${targetEx?.target || ''}.`);
+                speakCoachCue(`Next up: ${targetEx?.name}. ${targetEx?.target || ''}.`, 1.05, voiceGender);
             }
         }
     };
@@ -115,7 +118,7 @@ export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLog
             if (exerciseSeconds <= 3 && !isMuted) {
                 playTimerBeep(520, 0.08, 'sine');
                 if (isVoiceCoach) {
-                    speakCoachCue(String(exerciseSeconds), 1.25);
+                    speakCoachCue(String(exerciseSeconds), 1.25, voiceGender);
                 }
             }
             const timer = setTimeout(() => {
@@ -133,13 +136,13 @@ export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLog
                 playTimerBeep(880, 0.25, 'triangle');
                 if (isVoiceCoach) {
                     const upcoming = exercises[stepIndex + 1]?.name;
-                    speakCoachCue(upcoming ? `Rest 15 seconds. Next up: ${upcoming}.` : 'Rest 15 seconds.');
+                    speakCoachCue(upcoming ? `Rest 15 seconds. Next up: ${upcoming}.` : 'Rest 15 seconds.', 1.05, voiceGender);
                 }
             }
         } else {
             triggerCompletion();
         }
-    }, [phase, isPaused, exerciseSeconds, isLast, isMuted, isVoiceCoach, stepIndex, exercises, triggerCompletion]);
+    }, [phase, isPaused, exerciseSeconds, isLast, isMuted, isVoiceCoach, voiceGender, stepIndex, exercises, triggerCompletion]);
 
     // Rest Countdown Timer (1:1 synced with 3-2-1 voice & beeps)
     useEffect(() => {
@@ -149,7 +152,7 @@ export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLog
             if (restSeconds <= 3 && !isMuted) {
                 playTimerBeep(480, 0.08, 'sine');
                 if (isVoiceCoach) {
-                    speakCoachCue(String(restSeconds), 1.25);
+                    speakCoachCue(String(restSeconds), 1.25, voiceGender);
                 }
             }
             const timer = setTimeout(() => {
@@ -163,7 +166,7 @@ export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLog
         if (nextIdx < exercises.length) {
             goToExercise(nextIdx);
         }
-    }, [phase, isPaused, restSeconds, stepIndex, exercises, isMuted, isVoiceCoach]);
+    }, [phase, isPaused, restSeconds, stepIndex, exercises, isMuted, isVoiceCoach, voiceGender]);
 
     // Navigation handlers
     const handlePrevExercise = () => {
@@ -243,6 +246,33 @@ export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLog
                             {isVoiceCoach && !isMuted ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
                             <span className="hidden sm:inline">Coach</span>
                         </button>
+                        {isVoiceCoach && !isMuted && (
+                            <div className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-white/5 p-0.5 border border-slate-200 dark:border-white/10" role="group" aria-label="Coach voice gender">
+                                {[
+                                    { id: 'female', short: 'F', label: 'Female' },
+                                    { id: 'male', short: 'M', label: 'Male' },
+                                ].map((opt) => (
+                                    <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() => {
+                                            const next = setCoachVoiceGender(opt.id);
+                                            setVoiceGender(next);
+                                            speakCoachCue(`${opt.label} coach voice active.`, 1.05, next);
+                                        }}
+                                        className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${
+                                            voiceGender === opt.id
+                                                ? 'bg-emerald-600 text-white shadow-sm'
+                                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                        }`}
+                                        title={`Use ${opt.label} Coach Voice`}
+                                    >
+                                        <span className="sm:hidden">{opt.short}</span>
+                                        <span className="hidden sm:inline">{opt.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                         <button
                             type="button"
                             onClick={() => setIsMuted(!isMuted)}

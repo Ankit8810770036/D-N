@@ -5,8 +5,9 @@ import api from '../services/api'
 import toast from 'react-hot-toast'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
-import { Camera, Trash2, User as UserIcon, Lock, Bell, Clock, Download, FileText, ShieldCheck, Eye, EyeOff, X, Check } from 'lucide-react'
+import { Camera, Trash2, User as UserIcon, Lock, Bell, Clock, Download, FileText, ShieldCheck, Eye, EyeOff, X, Check, Plus } from 'lucide-react'
 import CustomSelect from '../components/CustomSelect'
+import DeveloperBadge from '../components/DeveloperBadge'
 import { syncProfileChange } from '../utils/realtimeSync'
 import { getPushPermission, isPushSupported, sendTestPush, subscribeToPush, unsubscribeFromPush } from '../utils/pushNotifications'
 
@@ -33,6 +34,8 @@ export default function Profile() {
         meals_per_day: 4, regional_preference: 'all',
     })
     const [heightUnit, setHeightUnit] = useState('cm')
+    const [customDisease, setCustomDisease] = useState('')
+    const [customAllergy, setCustomAllergy] = useState('')
     const [loading, setLoading] = useState(false)
     const [photoLoading, setPhotoLoading] = useState(false)
     const [imgError, setImgError] = useState(false)
@@ -347,9 +350,34 @@ export default function Profile() {
     }, [profile])
 
     const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
-    const toggle = (key, val) => setForm(f => ({
-        ...f, [key]: f[key].includes(val) ? f[key].filter(x => x !== val) : [...f[key], val]
-    }))
+    const toggle = (key, val) => setForm(f => {
+        const exists = f[key].includes(val)
+        if (!exists && f[key].length >= 15) {
+            toast.error('Maximum 15 entries allowed.')
+            return f
+        }
+        return { ...f, [key]: exists ? f[key].filter(x => x !== val) : [...f[key], val] }
+    })
+
+    const addCustomEntry = (key, rawVal, clearFn) => {
+        const cleaned = String(rawVal || '').trim().replace(/\s+/g, ' ')
+        if (cleaned.length < 2) {
+            toast.error('Please enter at least 2 characters.')
+            return
+        }
+        if (form[key].length >= 15) {
+            toast.error('Maximum 15 entries allowed.')
+            return
+        }
+        const duplicate = form[key].some(item => item.toLowerCase() === cleaned.toLowerCase())
+        if (duplicate) {
+            toast('Already added.', { icon: 'ℹ️' })
+            clearFn('')
+            return
+        }
+        setForm(f => ({ ...f, [key]: [...f[key], cleaned] }))
+        clearFn('')
+    }
 
     const heightFeetInches = useMemo(() => {
         const cm = parseFloat(form.height_cm)
@@ -1079,6 +1107,47 @@ export default function Profile() {
                                     </button>
                                 )
                             })}
+                            {form.diseases.filter(d => !diseases.includes(d)).map(customD => (
+                                <span
+                                    key={customD}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border bg-rose-50 border-[#DC2626] text-[#DC2626] dark:bg-[#2c1215] dark:border-[#F87171] dark:text-[#F87171]"
+                                >
+                                    <span>{customD}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => toggle('diseases', customD)}
+                                        aria-label={`Remove ${customD}`}
+                                        className="hover:opacity-75"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                        <div className="flex gap-2 pt-1">
+                            <input
+                                type="text"
+                                value={customDisease}
+                                onChange={(e) => setCustomDisease(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault()
+                                        addCustomEntry('diseases', customDisease, setCustomDisease)
+                                    }
+                                }}
+                                maxLength={60}
+                                placeholder="Add custom condition (e.g. Anemia, Fatty Liver, Uric Acid)..."
+                                className="input-field flex-1 text-xs sm:text-sm py-2"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => addCustomEntry('diseases', customDisease, setCustomDisease)}
+                                disabled={customDisease.trim().length < 2}
+                                className="btn-secondary px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add</span>
+                            </button>
                         </div>
                     </div>
 
@@ -1107,6 +1176,47 @@ export default function Profile() {
                                     </button>
                                 )
                             })}
+                            {form.allergies.filter(a => !allergyOpts.includes(a)).map(customA => (
+                                <span
+                                    key={customA}
+                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border bg-[#FEF3C7] border-[#B45309] text-[#B45309] dark:bg-[#32280E] dark:border-[#FBBF24] dark:text-[#FBBF24]"
+                                >
+                                    <span>{customA}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => toggle('allergies', customA)}
+                                        aria-label={`Remove ${customA}`}
+                                        className="hover:opacity-75"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                </span>
+                            ))}
+                        </div>
+                        <div className="flex gap-2 pt-1">
+                            <input
+                                type="text"
+                                value={customAllergy}
+                                onChange={(e) => setCustomAllergy(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault()
+                                        addCustomEntry('allergies', customAllergy, setCustomAllergy)
+                                    }
+                                }}
+                                maxLength={60}
+                                placeholder="Add custom allergy (e.g. Peanuts, Sesame, Mushroom)..."
+                                className="input-field flex-1 text-xs sm:text-sm py-2"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => addCustomEntry('allergies', customAllergy, setCustomAllergy)}
+                                disabled={customAllergy.trim().length < 2}
+                                className="btn-secondary px-3.5 py-2 text-xs font-bold inline-flex items-center gap-1 shrink-0 disabled:opacity-40"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add</span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1132,6 +1242,8 @@ export default function Profile() {
                     <span>Open Account &amp; Safety</span>
                 </button>
             </div>
+
+            <DeveloperBadge className="pt-1" />
 
             {/* Account & Safety Controls Modal Form */}
             {showSafetyModal && createPortal(
