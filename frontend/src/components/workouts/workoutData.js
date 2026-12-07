@@ -46,10 +46,20 @@ export function setCoachVoiceGender(gender) {
 let cachedVoices = [];
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     const refreshVoices = () => {
-        cachedVoices = window.speechSynthesis.getVoices?.() || [];
+        const list = window.speechSynthesis.getVoices?.() || [];
+        if (list.length > 0) cachedVoices = list;
     };
     refreshVoices();
     window.speechSynthesis.addEventListener?.('voiceschanged', refreshVoices);
+}
+
+export function warmCoachVoices() {
+    try {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            const list = window.speechSynthesis.getVoices?.() || [];
+            if (list.length > 0) cachedVoices = list;
+        }
+    } catch (_) { }
 }
 
 function pickSpeechVoice(voices, gender) {
@@ -82,25 +92,29 @@ function pickSpeechVoice(voices, gender) {
     const pool = englishVoices.length > 0 ? englishVoices : voices;
 
     if (gender === 'male') {
+        // 1. Prefer Indian English male voice if installed
         const inMale = pool.find((v) => (v.lang || '').toLowerCase().includes('in') && isMale(v) && !isFemale(v));
         if (inMale) return inMale;
 
+        // 2. Otherwise pick ANY English explicit male voice (e.g. Google UK English Male, David, Daniel)
         const anyMale = pool.find((v) => isMale(v) && !isFemale(v));
         if (anyMale) return anyMale;
 
-        const nonFemale = pool.find((v) => !isFemale(v));
-        if (nonFemale) return nonFemale;
-    } else {
-        const inFemale = pool.find((v) => (v.lang || '').toLowerCase().includes('in') && isFemale(v) && !isMale(v));
-        if (inFemale) return inFemale;
-
-        const anyFemale = pool.find((v) => isFemale(v) && !isMale(v));
-        if (anyFemale) return anyFemale;
+        // 3. Never fall back to a generic en-IN/en-US default voice (which is usually female);
+        //    if multiple voices exist, pick one from the opposite end of the female pick.
+        if (pool.length > 1) {
+            const reversed = [...pool].reverse();
+            const alt = reversed.find((v) => !isFemale(v));
+            if (alt) return alt;
+        }
+        return pool[0] || null;
     }
 
-    if (pool.length > 1) {
-        return gender === 'male' ? pool[pool.length - 1] : pool[0];
-    }
+    const inFemale = pool.find((v) => (v.lang || '').toLowerCase().includes('in') && isFemale(v) && !isMale(v));
+    if (inFemale) return inFemale;
+
+    const anyFemale = pool.find((v) => isFemale(v) && !isMale(v));
+    if (anyFemale) return anyFemale;
 
     return pool[0] || null;
 }
@@ -112,7 +126,7 @@ export function speakCoachCue(text, rate = 1.05, genderOverride = null) {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = 'en-IN';
-        utterance.rate = gender === 'male' ? rate * 0.95 : rate;
+        utterance.rate = gender === 'male' ? rate * 0.92 : rate;
         utterance.volume = 0.95;
 
         const liveVoices = window.speechSynthesis.getVoices?.() || [];
@@ -123,8 +137,8 @@ export function speakCoachCue(text, rate = 1.05, genderOverride = null) {
             if (chosenVoice.lang) utterance.lang = chosenVoice.lang;
         }
 
-        // Clear pitch separation so Male and Female sound distinct on all devices
-        utterance.pitch = gender === 'male' ? 0.62 : 1.18;
+        // Strong pitch contrast so Male sounds noticeably deeper even if OS only has 1 voice
+        utterance.pitch = gender === 'male' ? 0.45 : 1.18;
         window.speechSynthesis.speak(utterance);
     } catch (_) { }
 }
