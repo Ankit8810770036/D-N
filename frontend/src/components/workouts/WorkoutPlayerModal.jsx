@@ -332,10 +332,7 @@ export default function WorkoutPlayerModal({ routine, onClose, onComplete, isLog
                     {/* 1. START SCREEN */}
                     {phase === 'ready' && (
                         <div className="space-y-4 sm:space-y-5 text-center py-2">
-                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-emerald-500/10 border border-emerald-500/20 text-3xl sm:text-4xl flex items-center justify-center mx-auto shadow-sm">
-                                {routine.icon || '🏋️'}
-                            </div>
-                            <div className="space-y-1">
+                            <div className="space-y-1.5 pt-1">
                                 <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
                                     {routine.title}
                                 </h3>
