@@ -8,6 +8,8 @@ use App\Models\UserProfile;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -256,6 +258,68 @@ class AuthController extends Controller
         $rawFrontend = (string) config('app.frontend_url', 'http://localhost:5173');
         $frontendUrl = rtrim(trim(explode(',', $rawFrontend)[0] ?: 'http://localhost:5173'), '/');
 
+        $serviceId  = trim((string) config('services.emailjs.service_id', ''));
+        $templateId = trim((string) config('services.emailjs.template_id', ''));
+        $publicKey  = trim((string) config('services.emailjs.public_key', ''));
+        $privateKey = trim((string) config('services.emailjs.private_key', ''));
+
+        if ($serviceId !== '' && $templateId !== '' && $publicKey !== '') {
+            $user = User::where('email', $request->input('email'))->first();
+
+            if ($user) {
+                try {
+                    $token = Password::broker()->createToken($user);
+                    $resetLink = $frontendUrl . '/reset-password?token=' . urlencode($token) . '&email=' . urlencode($user->getEmailForPasswordReset());
+
+                    $payload = [
+                        'service_id'      => $serviceId,
+                        'template_id'     => $templateId,
+                        'user_id'         => $publicKey,
+                        'template_params' => [
+                            'to_email'   => $user->email,
+                            'user_email' => $user->email,
+                            'email'      => $user->email,
+                            'to_name'    => $user->name,
+                            'user_name'  => $user->name,
+                            'reset_link' => $resetLink,
+                            'link'       => $resetLink,
+                            'app_name'   => config('app.name', 'Metrivita'),
+                        ],
+                    ];
+
+                    if ($privateKey !== '') {
+                        $payload['accessToken'] = $privateKey;
+                    }
+
+                    $response = Http::timeout(15)
+                        ->acceptJson()
+                        ->post('https://api.emailjs.com/api/v1.0/email/send', $payload);
+
+                    if ($response->failed()) {
+                        Log::error('EmailJS forgot password failed', [
+                            'status' => $response->status(),
+                            'body'   => $response->body(),
+                        ]);
+
+                        return response()->json([
+                            'message' => 'Unable to send reset email right now. Please verify EmailJS configuration or try again shortly.',
+                        ], 500);
+                    }
+                } catch (\Throwable $e) {
+                    Log::error('EmailJS forgot password exception: ' . $e->getMessage());
+
+                    return response()->json([
+                        'message' => 'Unable to send reset email right now. Please try again shortly.',
+                    ], 500);
+                }
+            }
+
+            // Always return the same message to prevent email enumeration attacks
+            return response()->json([
+                'message' => 'If an account with that email exists, a password reset link has been sent.',
+            ]);
+        }
+
         \Illuminate\Auth\Notifications\ResetPassword::createUrlUsing(
             function (object $notifiable, string $token) use ($frontendUrl) {
                 return $frontendUrl . '/reset-password?token=' . urlencode($token) . '&email=' . urlencode($notifiable->getEmailForPasswordReset());
@@ -263,9 +327,12 @@ class AuthController extends Controller
         );
 
         try {
+            if (config('mail.default') === 'log' && app()->environment('production')) {
+                Log::warning('Forgot password requested while MAIL_MAILER=log and EmailJS is not configured.');
+            }
             Password::broker()->sendResetLink($request->only('email'));
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Forgot password email failed: ' . $e->getMessage());
+            Log::error('Forgot password email failed: ' . $e->getMessage());
             return response()->json([
                 'message' => 'Unable to send reset email right now. Please verify mail configuration or try again shortly.',
             ], 500);

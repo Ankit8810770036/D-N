@@ -1,16 +1,16 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 
-const defaultTheme = { isDarkMode: true, toggleTheme: () => {} };
+const defaultTheme = { isDarkMode: false, toggleTheme: () => {} };
 const ThemeContext = createContext(defaultTheme);
 
 export function ThemeProvider({ children }) {
-    // Default to dark mode to match the beautiful new aesthetic, unless they specifically chose light mode.
+    // Default to light mode unless the user explicitly chose dark mode.
     const [isDarkMode, setIsDarkMode] = useState(() => {
         try {
             const stored = localStorage.getItem('theme');
-            return stored ? stored === 'dark' : true;
+            return stored ? stored === 'dark' : false;
         } catch (_) {
-            return true;
+            return false;
         }
     });
 

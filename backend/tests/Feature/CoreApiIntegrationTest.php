@@ -165,4 +165,55 @@ class CoreApiIntegrationTest extends TestCase
         ]);
         $feedbackRes->assertStatus(201);
     }
+
+    public function test_forgot_password_sends_reset_link_via_emailjs_and_resets_password(): void
+    {
+        config([
+            'services.emailjs.service_id'  => 'service_test123',
+            'services.emailjs.template_id' => 'template_test123',
+            'services.emailjs.public_key'  => 'public_test123',
+            'services.emailjs.private_key' => 'private_test123',
+            'app.frontend_url'             => 'https://metrivita.example.com',
+        ]);
+
+        $user = User::factory()->create([
+            'email' => 'reset@example.com',
+            'password' => \Illuminate\Support\Facades\Hash::make('OldPassword123!'),
+        ]);
+
+        $capturedResetLink = null;
+        \Illuminate\Support\Facades\Http::fake([
+            'https://api.emailjs.com/api/v1.0/email/send' => function ($request) use (&$capturedResetLink) {
+                $data = $request->data();
+                $capturedResetLink = $data['template_params']['reset_link'] ?? null;
+                return \Illuminate\Support\Facades\Http::response('OK', 200);
+            },
+        ]);
+
+        // Unknown email returns generic 200 without calling EmailJS
+        $this->postJson('/api/forgot-password', ['email' => 'missing@example.com'])
+            ->assertStatus(200);
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+
+        // Known user triggers EmailJS with reset_link
+        $this->postJson('/api/forgot-password', ['email' => 'reset@example.com'])
+            ->assertStatus(200);
+
+        $this->assertNotNull($capturedResetLink);
+        $this->assertStringStartsWith('https://metrivita.example.com/reset-password?', $capturedResetLink);
+
+        parse_str((string) parse_url($capturedResetLink, PHP_URL_QUERY), $query);
+        $this->assertArrayHasKey('token', $query);
+        $this->assertSame('reset@example.com', $query['email']);
+
+        // Reset password using the token from EmailJS link
+        $this->postJson('/api/reset-password', [
+            'token'                 => $query['token'],
+            'email'                 => 'reset@example.com',
+            'password'              => 'NewPassword123!',
+            'password_confirmation' => 'NewPassword123!',
+        ])->assertStatus(200);
+
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('NewPassword123!', $user->fresh()->password));
+    }
 }
